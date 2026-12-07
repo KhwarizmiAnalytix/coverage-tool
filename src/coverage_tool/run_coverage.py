@@ -179,10 +179,13 @@ def get_coverage(
                 output_format=output_format)
         elif compiler == "gcc":
             print("Generating GCC coverage...")
+            # source_root lets the HTML report keep the source directory
+            # tree; without it every file is listed flat in index.html.
             coverage_summary = gcc_generate_coverage(
                 build_path, modules, verbose=verbose,
                 exclude_patterns=merged_patterns,
-                output_format=output_format)
+                output_format=output_format,
+                source_root=str(source_path))
 
         _check_min_coverage(coverage_summary, min_coverage)
 

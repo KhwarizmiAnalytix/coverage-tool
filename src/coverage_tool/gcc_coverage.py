@@ -297,7 +297,8 @@ Examples:
             modules=modules,
             exclude_patterns=args.exclude,
             verbose=args.verbose,
-            output_format=args.output
+            output_format=args.output,
+            source_root=str(source_dir.resolve()),
         )
         print("\n[SUCCESS] Coverage generation completed.")
     except RuntimeError as e:
