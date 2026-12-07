@@ -559,12 +559,15 @@ ctest --show-only=json-v1
 This returns each registered test's exact command line, working directory,
 and `LABELS`. Module → test matching then goes, in order:
 
-1. **CTest `LABELS`** — a test whose labels include the module name
+1. **CTest `LABELS`** — every test whose labels include the module name
    (case-insensitive exact match). This is the strongest signal since it
    doesn't depend on any executable-naming convention at all — any project
    whose CMake labels tests by module (e.g.
-   `set_tests_properties(MyTest PROPERTIES LABELS "MyModule")`) gets
-   accurate discovery for free.
+   `set_tests_properties(MyTest PROPERTIES LABELS "MyModule")` or
+   `gtest_discover_tests(MyTest PROPERTIES LABELS "MyModule")`) gets
+   accurate discovery for free. On the Clang backend each distinct labelled
+   executable runs once, so a module with several test binaries, or with
+   one CTest entry per gtest case, contributes all of them.
 2. **CTest test name == `exe_pattern.format(module=...)`** — matches this
    tool's own `{module}CxxTests` convention when present.
 3. **CTest test name contains the module name** — last-resort substring
@@ -606,9 +609,15 @@ Compiler is auto-detected from `CMakeCache.txt` (`CMAKE_CXX_COMPILER_ID`) —
 no manual setting needed.
 
 **What happens** (per module):
-1. `prepare_llvm_coverage()` finds each module's test via CTest (or the
-   naming template as fallback — see [Test discovery](#test-discovery)) and
-   runs it with `LLVM_PROFILE_FILE=<module>CxxTests.profraw`.
+1. `prepare_llvm_coverage()` finds each module's test executables via CTest
+   (or the naming template as fallback — see [Test discovery](#test-discovery))
+   and runs each once. A single executable writes
+   `LLVM_PROFILE_FILE=<module>CxxTests.profraw`; several write
+   `<executable>.profraw` each.
+   The module's shared library (`lib<module>.so`/`.dylib`/`.dll`) is passed
+   to `llvm-cov` when it exists. A static build has none and needs none: its
+   instrumented code is linked into the test executables, which are always
+   passed.
 2. `llvm-profdata merge` merges all `.profraw` files into
    `all-merged.profdata`.
 3. `llvm-cov export -format=lcov` produces `coverage.lcov`.

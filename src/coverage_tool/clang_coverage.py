@@ -222,6 +222,51 @@ def _generate_summary_json_from_lcov(lcov_file: Path, coverage_dir: Path,
     return result_summary
 
 
+def _module_test_runs(
+    ctest_tests: dict[str, dict], module_name: str, exe_pattern: str
+) -> list[tuple[Path, Optional[Path]]]:
+    """Return each distinct (executable, working directory) to run for a module.
+
+    gtest_discover_tests registers one CTest entry per test case, and a module
+    may have several test binaries. Every binary CTest labels with the module
+    is returned once, so the whole suite contributes profile data, not only
+    the first entry CTest lists. Without such labels, the single best match
+    from common.find_test_for_module is used.
+
+    Args:
+        ctest_tests: Output of discover_tests_via_ctest().
+        module_name: Module name.
+        exe_pattern: Executable name template, e.g. "{module}CxxTests".
+
+    Returns:
+        Executables (resolved for multi-config layouts) with their CTest
+        working directory, or None when CTest gives none.
+    """
+    module_lower = module_name.lower()
+    matches = [
+        info for info in ctest_tests.values()
+        if any(label.lower() == module_lower for label in info["labels"])
+    ]
+    if not matches:
+        matched = find_test_for_module(ctest_tests, module_name, exe_pattern)
+        matches = [matched] if matched else []
+
+    runs: list[tuple[Path, Optional[Path]]] = []
+    seen: set[str] = set()
+    for info in matches:
+        if not info.get("command"):
+            continue
+        executable = resolve_multi_config_artifact(Path(info["command"][0]))
+        if executable is None:
+            continue
+        key = str(executable.resolve())
+        if key in seen:
+            continue
+        seen.add(key)
+        runs.append((executable, Path(info["cwd"]) if info.get("cwd") else None))
+    return runs
+
+
 def prepare_llvm_coverage(
     build_dir: Path,
     module_name: str,
@@ -229,13 +274,17 @@ def prepare_llvm_coverage(
     profraw_list: str,
     ctest_tests: Optional[dict[str, dict]] = None,
 ) -> bool:
-    """Discover and run the test executable for a specific module.
+    """Discover and run the test executables for a specific module.
 
-    Prefers the CTest-registered command/working-directory for the module
-    (see common.find_test_for_module) since that is accurate regardless of
-    the project's directory layout; falls back to the
-    {module}CxxTests naming template under build_dir/bin when CTest metadata
-    isn't available (e.g. no CTest, or ctest not on PATH).
+    Prefers the CTest-registered commands and working directories for the
+    module (see _module_test_runs) since they are accurate regardless of the
+    project's directory layout; falls back to the {module}CxxTests naming
+    template under build_dir/bin when CTest metadata isn't available (e.g. no
+    CTest, or ctest not on PATH).
+
+    The module's shared library is added to the llvm-cov objects when one is
+    found. A static build has none: its instrumented objects are linked into
+    each test executable, which is always added.
 
     Args:
         build_dir: Path to build directory.
@@ -261,75 +310,84 @@ def prepare_llvm_coverage(
     dll_path = find_library(build_dir, bin_folder, module_name, dll_extension)
     test_exe_name = cfg["test_exe_pattern"].format(module=module_name)
     profraw_name = cfg["profraw_pattern"].format(module=module_name)
-    profraw_file = coverage_dir / profraw_name
 
-    test_executable: Optional[Path] = None
-    test_dir: Optional[Path] = None
+    runs = _module_test_runs(ctest_tests or {}, module_name, cfg["test_exe_pattern"])
 
-    matched = find_test_for_module(ctest_tests or {}, module_name, cfg["test_exe_pattern"])
-    if matched and matched["command"]:
-        candidate = resolve_multi_config_artifact(Path(matched["command"][0]))
-        if candidate is not None:
-            test_executable = candidate
-            if matched["cwd"]:
-                test_dir = Path(matched["cwd"])
-
-    if test_executable is None:
+    if not runs:
         # Fallback: template-based glob, for builds without CTest metadata.
         # Multi-config generators (Xcode, VS) use bin/<Config>/.
         test_dir_rel = cfg["test_dir_template"].format(
             filter=cfg["filter"], module=module_name
         )
-        test_dir = build_dir / test_dir_rel
         test_executable = resolve_multi_config_artifact(
             build_dir / "bin" / f"{test_exe_name}{exe_extension}"
         )
         if test_executable is None:
             test_executable = build_dir / "bin" / f"{test_exe_name}{exe_extension}"
+        runs = [(test_executable, build_dir / test_dir_rel)]
 
-    if test_dir is None:
-        test_dir = test_executable.parent
-
-    # Validate that library was found
-    if dll_path is None:
-        print(f"Warning: Library not found for module {module_name}, skipping")
-        return False
-
-    if not test_executable.exists():
+    runs = [(exe, cwd) for exe, cwd in runs if exe.exists()]
+    if not runs:
         print(f"Warning: Test executable not found for {module_name}, skipping")
         return False
 
-    # Run test executable to generate profraw file
-    env = os.environ.copy()
-    env['LLVM_PROFILE_FILE'] = str(profraw_file)
-    try:
-        subprocess.run([str(test_executable)], env=env, check=False, cwd=str(test_dir), capture_output=True, text=True)
-    except (subprocess.CalledProcessError, FileNotFoundError) as e:
-        print(f"Warning: Could not execute {test_exe_name}: {e}")
-        return False
-
-    # Verify the profraw file was actually created — it won't be if the binary
-    # was built without coverage instrumentation (-fprofile-instr-generate).
-    if not profraw_file.exists():
+    if dll_path is None:
         print(
-            f"Warning: No profraw generated for {module_name} — "
-            "binary may not have been built with coverage instrumentation "
-            "(rebuild with ENABLE_COVERAGE=ON and reconfigure cmake)"
+            f"No shared library found for module {module_name}; using its test "
+            "executables, which carry the instrumented code in a static build"
         )
+
+    objects: list[str] = []
+    profraw_files: list[Path] = []
+    for executable, cwd in runs:
+        # One profile per binary: the configured name when there is a single
+        # binary, otherwise one named after each executable.
+        if len(runs) == 1:
+            profraw_file = coverage_dir / profraw_name
+        else:
+            profraw_file = coverage_dir / f"{executable.stem}.profraw"
+        if profraw_file.exists():
+            profraw_file.unlink()
+
+        env = os.environ.copy()
+        env['LLVM_PROFILE_FILE'] = str(profraw_file)
+        run_dir = cwd if cwd is not None and cwd.is_dir() else executable.parent
+        try:
+            subprocess.run([str(executable)], env=env, check=False, cwd=str(run_dir),
+                           capture_output=True, text=True)
+        except (subprocess.CalledProcessError, FileNotFoundError, OSError) as e:
+            print(f"Warning: Could not execute {executable.name}: {e}")
+            continue
+
+        # The profile is missing when the binary was built without coverage
+        # instrumentation (-fprofile-instr-generate).
+        if not profraw_file.exists():
+            print(
+                f"Warning: No profraw generated for {executable.name} — "
+                "binary may not have been built with coverage instrumentation "
+                "(rebuild with ENABLE_COVERAGE=ON and reconfigure cmake)"
+            )
+            continue
+
+        objects.append(str(executable))
+        profraw_files.append(profraw_file)
+
+    if not profraw_files:
         return False
 
-    # Only write to files after all validations and successful test execution
+    # Only write to the lists after the test runs produced profile data.
     with open(binaries_list, 'a') as f:
-        print(f"Adding {dll_path} to binaries list")
-        f.write(f"-object={dll_path}\n")
-
-    with open(binaries_list, 'a') as f:
-        print(f"Adding {test_executable} to binaries list")
-        f.write(f"-object={test_executable}\n")
+        if dll_path is not None:
+            print(f"Adding {dll_path} to binaries list")
+            f.write(f"-object={dll_path}\n")
+        for obj in objects:
+            print(f"Adding {obj} to binaries list")
+            f.write(f"-object={obj}\n")
 
     with open(profraw_list, 'a') as f:
-        print(f"Adding {profraw_file} to profraw list")
-        f.write(f"{profraw_file}\n")
+        for profraw_file in profraw_files:
+            print(f"Adding {profraw_file} to profraw list")
+            f.write(f"{profraw_file}\n")
 
     return True
 

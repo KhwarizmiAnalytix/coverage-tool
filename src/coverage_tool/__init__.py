@@ -10,4 +10,4 @@ from .run_coverage import get_coverage, main
 
 __all__ = ["get_coverage", "main", "HtmlGenerator", "JsonHtmlGenerator"]
 
-__version__ = "2026.12.7"
+__version__ = "2026.12.7.1"
