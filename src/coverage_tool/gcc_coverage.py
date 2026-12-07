@@ -169,9 +169,40 @@ def generate_lcov_coverage(build_dir: Path, modules: list[str],
         print(f"[VERBOSE] coverage.info size: {coverage_info_size} bytes")
 
     print("Coverage data captured successfully.")
+
+    # gcov records every header the instrumented code inlines, including the
+    # toolchain's own (libstdc++/libc++ under /opt/homebrew, SDK headers) that
+    # no exclude pattern names. Keep only files under the source root, as the
+    # LLVM backend's report does, then apply the exclusions to that.
+    remove_input = coverage_info
+    if source_root:
+        coverage_source = build_dir / "coverage_source.info"
+        roots = [str(Path(source_root))]
+        resolved = str(Path(source_root).resolve())
+        if resolved not in roots:
+            roots.append(resolved)
+        extract_cmd = ["lcov", "--extract", str(coverage_info)]
+        extract_cmd.extend(f"{root.rstrip('/')}/*" for root in roots)
+        extract_cmd.extend(["--ignore-errors", ",".join(cfg["lcov_ignore_errors"])])
+        extract_cmd.extend(["--output-file", str(coverage_source)])
+
+        print(f"Keeping files under the source root: {', '.join(roots)}")
+        if verbose:
+            print(f"[VERBOSE] Running: {' '.join(extract_cmd)}")
+
+        result = subprocess.run(extract_cmd, capture_output=True, text=True)
+        if result.returncode != 0:
+            raise RuntimeError(f"lcov --extract failed: {result.stderr}")
+        if not coverage_source.exists() or coverage_source.stat().st_size == 0:
+            raise RuntimeError(
+                "No coverage data under the source root "
+                f"{', '.join(roots)}: the instrumented sources are elsewhere."
+            )
+        remove_input = coverage_source
+
     print(f"Filtering exclusions: {exclude_patterns}")
 
-    remove_cmd = ["lcov", "--remove", str(coverage_info)]
+    remove_cmd = ["lcov", "--remove", str(remove_input)]
     remove_cmd.extend(exclude_patterns)
     remove_cmd.extend(["--ignore-errors", ",".join(cfg["lcov_ignore_errors"])])
     remove_cmd.extend(["--output-file", str(coverage_filtered)])

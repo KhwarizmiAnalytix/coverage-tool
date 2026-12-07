@@ -592,11 +592,15 @@ module (`set_tests_properties(MyTest PROPERTIES LABELS "MyModule")`).
 
 **What happens**:
 1. `lcov --capture` collects `.gcda` files from `build_dir`.
-2. `lcov --remove` strips excluded patterns.
-3. Filtered data is parsed (`coverage_formats.parse_lcov`) into JSON and/or
+2. `lcov --extract '<source root>/*'` keeps only the project's own files.
+   gcov also records every toolchain header the code inlines (libstdc++ or
+   libc++ under `/opt/homebrew`, SDK headers), which no exclude pattern
+   names. The intermediate result is `coverage_source.info`.
+3. `lcov --remove` strips excluded patterns.
+4. Filtered data is parsed (`coverage_formats.parse_lcov`) into JSON and/or
    rendered to HTML.
 
-Intermediate files (`coverage.info`, `coverage_filtered.info`) are written
+Intermediate files (`coverage.info`, `coverage_source.info`, `coverage_filtered.info`) are written
 directly to `build_dir`. The final report goes to `coverage_report/`.
 
 **Common issue — empty `coverage.info`**: no `.gcda` files were generated.
