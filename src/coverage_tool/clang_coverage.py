@@ -103,7 +103,8 @@ def _validate_llvm_tools() -> None:
 
 def _generate_json_export(coverage_dir: Path, binaries: list[str],
                          output_format: str = "html-and-json",
-                         source_root: str = "") -> Optional[dict]:
+                         source_root: str = "",
+                         ignore_regex: Optional[list[str]] = None) -> Optional[dict]:
     """Generate JSON/HTML coverage export using llvm-cov export with lcov format.
 
     Note: LLVM 21.1.0 doesn't support JSON format directly, so we use lcov
@@ -114,6 +115,8 @@ def _generate_json_export(coverage_dir: Path, binaries: list[str],
         binaries: List of binary objects to analyze.
         output_format: Output format - 'json', 'html', or 'html-and-json'
         source_root: Root directory for source files (for relative paths).
+        ignore_regex: File regexes for llvm-cov -ignore-filename-regex. If
+            None, read from config.
 
     Returns:
         The coverage summary dict if JSON output was generated, else None.
@@ -131,7 +134,9 @@ def _generate_json_export(coverage_dir: Path, binaries: list[str],
         "-format=lcov"
     ]
 
-    for pattern in get_config()["llvm_ignore_regex"]:
+    if ignore_regex is None:
+        ignore_regex = get_config()["llvm_ignore_regex"]
+    for pattern in ignore_regex:
         export_cmd.insert(-2, f"-ignore-filename-regex={pattern}")
 
     try:
@@ -265,6 +270,16 @@ def _module_test_runs(
         seen.add(key)
         runs.append((executable, Path(info["cwd"]) if info.get("cwd") else None))
     return runs
+
+
+def _build_dir_regexes(build_dir: Path) -> list[str]:
+    """llvm-cov regexes matching every file under the build directory.
+
+    Both the given and the resolved spelling are matched, since recorded
+    paths may go through a symlink (/tmp vs /private/tmp on macOS).
+    """
+    spellings = {str(Path(build_dir)), str(Path(build_dir).resolve())}
+    return ["^" + re.escape(path) + r"[/\\].*" for path in sorted(spellings)]
 
 
 def prepare_llvm_coverage(
@@ -497,4 +512,9 @@ def generate_llvm_coverage(
             print(f"[VERBOSE]   - {binary}")
 
     print(f"Generating {output_format} coverage report...")
-    return _generate_json_export(coverage_dir, binaries, output_format, str(source_folder))
+    # Sources under the build tree are fetched dependencies (_deps/googletest)
+    # or generated files, never the project's own; a static build links them
+    # into the test executables with coverage instrumentation.
+    ignore_regex = list(llvm_ignore_regex) + _build_dir_regexes(build_dir)
+    return _generate_json_export(coverage_dir, binaries, output_format,
+                                 str(source_folder), ignore_regex)

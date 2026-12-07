@@ -55,6 +55,12 @@ class TestLcovSourceRootFilter(unittest.TestCase):
         extract_output = extract[extract.index("--output-file") + 1]
         self.assertEqual(remove[2], extract_output)
 
+    def test_build_tree_is_excluded(self):
+        with mock.patch.object(gcc_coverage, "_generate_html_from_lcov"):
+            self._generate(str(self.source))
+        remove = self.commands[2]
+        self.assertIn(f"{self.build.resolve()}/*", remove)
+
     def test_without_source_root_only_exclusions_apply(self):
         with mock.patch.object(gcc_coverage, "_generate_html_from_lcov"):
             self._generate("")

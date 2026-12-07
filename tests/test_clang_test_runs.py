@@ -106,5 +106,44 @@ class TestPrepareLlvmCoverage(unittest.TestCase):
         self.assertEqual(self.ran, [])
 
 
+class TestBuildTreeIsIgnored(unittest.TestCase):
+    """Fetched dependencies under the build tree (_deps/googletest) are
+    instrumented in a static build; they must not reach the report."""
+
+    def test_regex_matches_only_files_under_the_build_dir(self):
+        import re
+        regexes = clang_coverage._build_dir_regexes(Path("/work/build"))
+        def ignored(path):
+            return any(re.search(r, path) for r in regexes)
+        self.assertTrue(ignored("/work/build/_deps/googletest-src/gtest.cc"))
+        self.assertFalse(ignored("/work/build2/x.cc"))
+        self.assertFalse(ignored("/other/work/build/x.cc"))
+        self.assertFalse(ignored("/work/src/x.cc"))
+
+    def test_export_receives_build_dir_and_configured_regexes(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            build = Path(tmp)
+            with mock.patch.object(clang_coverage, "discover_tests_via_ctest",
+                                   return_value={}), \
+                    mock.patch.object(clang_coverage, "prepare_llvm_coverage",
+                                      side_effect=self._prepare), \
+                    mock.patch.object(clang_coverage.subprocess, "run"), \
+                    mock.patch.object(clang_coverage, "_resolve_llvm_tool",
+                                      return_value="llvm-profdata"), \
+                    mock.patch.object(clang_coverage, "_generate_json_export",
+                                      return_value=None) as export:
+                clang_coverage.generate_llvm_coverage(
+                    build, ["Mod"], build, llvm_ignore_regex=["cfg"])
+        ignore = export.call_args.args[4]
+        self.assertEqual(ignore[0], "cfg")
+        self.assertIn(clang_coverage._build_dir_regexes(build)[0], ignore)
+
+    @staticmethod
+    def _prepare(build_dir, module, binaries, profraws, ctest_tests):
+        Path(binaries).write_text("-object=exe\n")
+        Path(profraws).write_text("p.profraw\n")
+        return True
+
+
 if __name__ == "__main__":
     unittest.main()

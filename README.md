@@ -375,7 +375,9 @@ coverage_report_dir = "coverage_report"
 
 
 [coverage.exclude]
-# lcov / OpenCppCoverage glob-style patterns to exclude from coverage
+# lcov / OpenCppCoverage glob-style patterns to exclude from coverage.
+# The build directory itself (fetched _deps/, generated files) is always
+# excluded from GCC and Clang reports; it need not be listed here.
 patterns = [
     "*ThirdParty*",
     "*Testing*",

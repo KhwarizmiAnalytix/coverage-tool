@@ -127,7 +127,10 @@ def generate_lcov_coverage(build_dir: Path, modules: list[str],
         exclude_patterns = []
 
     default_excludes = cfg["exclude_patterns"]
-    exclude_patterns = list(set(default_excludes + exclude_patterns))
+    # Sources under the build tree are fetched dependencies (_deps/googletest)
+    # or generated files, never the project's own.
+    build_dir_patterns = sorted({f"{Path(build_dir)}/*", f"{Path(build_dir).resolve()}/*"})
+    exclude_patterns = list(set(default_excludes + exclude_patterns + build_dir_patterns))
 
     coverage_info = build_dir / "coverage.info"
     coverage_filtered = build_dir / "coverage_filtered.info"
