@@ -10,6 +10,7 @@ import os
 import shutil
 import subprocess
 import platform
+import re
 from pathlib import Path
 from typing import Optional, Union
 import logging
@@ -807,6 +808,7 @@ def _detect_from_cmake_cache(cmake_cache: Path) -> Optional[str]:
     try:
         cmake_compiler_id: Optional[str] = None
         cxx_compiler: Optional[str] = None
+        frontend: Optional[str] = None
         with open(cmake_cache, encoding='utf-8', errors='ignore') as f:
             for line in f:
                 if '=' not in line:
@@ -822,6 +824,24 @@ def _detect_from_cmake_cache(cmake_cache: Path) -> Optional[str]:
                     cmake_compiler_id = value
                 elif key == 'CMAKE_CXX_COMPILER' and cxx_compiler is None:
                     cxx_compiler = value
+
+        # CMake normally stores the compiler identity and frontend here, not in
+        # CMakeCache.txt. In particular, /usr/bin/c++ does not identify AppleClang
+        # and clang-cl needs OpenCppCoverage rather than LLVM profraw collection.
+        compiler_files = cmake_cache.parent.glob("CMakeFiles/*/CMakeCXXCompiler.cmake")
+        for metadata in sorted(compiler_files):
+            content = metadata.read_text(encoding="utf-8")
+            identity = re.search(r'set\(CMAKE_CXX_COMPILER_ID "([^"]+)"\)', content)
+            variant = re.search(
+                r'set\(CMAKE_CXX_COMPILER_FRONTEND_VARIANT "([^"]+)"\)', content
+            )
+            if cmake_compiler_id is None and identity:
+                cmake_compiler_id = identity.group(1).lower()
+            if variant:
+                frontend = variant.group(1).lower()
+
+        if frontend == "msvc" or (cxx_compiler and "clang-cl" in cxx_compiler):
+            return "msvc"
 
         if cmake_compiler_id:
             mapped = _CMAKE_COMPILER_ID_MAP.get(cmake_compiler_id)

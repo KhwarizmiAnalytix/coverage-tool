@@ -372,7 +372,8 @@ def main() -> None:
             coverage_summary = gcc_generate_coverage(
                 build_dir, modules, verbose=args.verbose,
                 exclude_patterns=merged_patterns,
-                output_format=output_format)
+                output_format=output_format,
+                source_root=str(source_dir))
         else:
             raise RuntimeError(f"Unsupported compiler: {compiler}")
 

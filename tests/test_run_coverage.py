@@ -2,12 +2,14 @@
 
 from __future__ import annotations
 
+import sys
 import tempfile
 import unittest
 from pathlib import Path
 from unittest import mock
 
 from coverage_tool import run_coverage
+from coverage_tool.common import detect_compiler
 from coverage_tool.html_report import HtmlGenerator
 
 
@@ -50,6 +52,22 @@ class TestGccReceivesSourceRoot(unittest.TestCase):
         gen = self._run("clang", "clang_generate_coverage")
         self.assertEqual(Path(gen.call_args.args[2]), self.source.resolve())
 
+    def test_gcc_cli_gets_source_root(self) -> None:
+        """The installed CLI applies the same source boundary as the API."""
+        with (
+            mock.patch.object(
+                run_coverage, "get_project_root", return_value=self.source
+            ),
+            mock.patch.object(run_coverage, "discover_modules", return_value=["m"]),
+            mock.patch.object(run_coverage, "gcc_generate_coverage") as generate,
+            mock.patch.object(sys, "argv", [
+                "coverage-tool", f"--build={self.build}",
+                "--compiler=gcc", "--filter=.",
+            ]),
+        ):
+            run_coverage.main()
+        self.assertEqual(generate.call_args.kwargs["source_root"], str(self.source))
+
 
 class TestHierarchicalReport(unittest.TestCase):
     """With a source root the report keeps the directory tree."""
@@ -83,6 +101,45 @@ class TestHierarchicalReport(unittest.TestCase):
                 {a: {1}}, {a: set()})
             index = (out / "index.html").read_text(encoding="utf-8")
             self.assertIn('href="a.h.html"', index)
+
+
+class TestCmakeCompilerDetection(unittest.TestCase):
+    """Route coverage according to the configured frontend, including Windows."""
+
+    def test_compiler_metadata_and_frontends(self) -> None:
+        """CMake compiler descriptors distinguish GNU and MSVC frontends."""
+        cases = (
+            ("/usr/bin/c++", "AppleClang", "GNU", "clang"),
+            ("/usr/bin/c++", "GNU", "GNU", "gcc"),
+            ("C:/LLVM/bin/clang-cl.exe", "Clang", "MSVC", "msvc"),
+            ("C:/VS/bin/cl.exe", "MSVC", "MSVC", "msvc"),
+            ("C:/LLVM/bin/clang++.exe", "Clang", "GNU", "clang"),
+        )
+        for compiler, identity, frontend, expected in cases:
+            with self.subTest(compiler=compiler), tempfile.TemporaryDirectory() as tmp:
+                build = Path(tmp)
+                (build / "CMakeCache.txt").write_text(
+                    f"CMAKE_CXX_COMPILER:FILEPATH={compiler}\n", encoding="utf-8"
+                )
+                metadata = build / "CMakeFiles/4.1.2/CMakeCXXCompiler.cmake"
+                metadata.parent.mkdir(parents=True)
+                metadata.write_text(
+                    f'set(CMAKE_CXX_COMPILER_ID "{identity}")\n'
+                    f'set(CMAKE_CXX_COMPILER_FRONTEND_VARIANT "{frontend}")\n',
+                    encoding="utf-8",
+                )
+                self.assertEqual(detect_compiler(build), expected)
+
+    def test_clang_cl_without_compiler_metadata_uses_msvc(self) -> None:
+        """An explicit clang-cl path uses OpenCppCoverage without metadata."""
+        with tempfile.TemporaryDirectory() as tmp:
+            build = Path(tmp)
+            (build / "CMakeCache.txt").write_text(
+                "CMAKE_CXX_COMPILER:FILEPATH=C:/LLVM/bin/clang-cl.exe\n"
+                "CMAKE_CXX_COMPILER_ID:INTERNAL=Clang\n",
+                encoding="utf-8",
+            )
+            self.assertEqual(detect_compiler(build), "msvc")
 
 
 if __name__ == "__main__":

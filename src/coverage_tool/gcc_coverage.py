@@ -6,6 +6,7 @@ Generates both HTML and JSON coverage reports with consistent styling.
 """
 
 import argparse
+import fnmatch
 import json
 import shutil
 import subprocess
@@ -203,19 +204,31 @@ def generate_lcov_coverage(build_dir: Path, modules: list[str],
             )
         remove_input = coverage_source
 
-    print(f"Filtering exclusions: {exclude_patterns}")
+    # Optional directories need not appear in every report. lcov 2.x treats an
+    # unmatched pattern as a fatal "unused" error, including build-tree patterns
+    # when the build contains no generated or fetched sources. Filter the
+    # patterns against the captured source names instead of suppressing errors.
+    with remove_input.open(encoding="utf-8") as stream:
+        sources = [line[3:].strip() for line in stream if line.startswith("SF:")]
+    matching_patterns = sorted(
+        pattern for pattern in exclude_patterns
+        if any(fnmatch.fnmatchcase(source, pattern) for source in sources)
+    )
+    print(f"Filtering exclusions: {matching_patterns}")
 
-    remove_cmd = ["lcov", "--remove", str(remove_input)]
-    remove_cmd.extend(exclude_patterns)
-    remove_cmd.extend(["--ignore-errors", ",".join(cfg["lcov_ignore_errors"])])
-    remove_cmd.extend(["--output-file", str(coverage_filtered)])
+    if matching_patterns:
+        remove_cmd = ["lcov", "--remove", str(remove_input), *matching_patterns]
+        remove_cmd.extend(["--ignore-errors", ",".join(cfg["lcov_ignore_errors"])])
+        remove_cmd.extend(["--output-file", str(coverage_filtered)])
 
-    if verbose:
-        print(f"[VERBOSE] Running: {' '.join(remove_cmd)}")
+        if verbose:
+            print(f"[VERBOSE] Running: {' '.join(remove_cmd)}")
 
-    result = subprocess.run(remove_cmd, capture_output=True, text=True)
-    if result.returncode != 0:
-        raise RuntimeError(f"lcov --remove failed: {result.stderr}")
+        result = subprocess.run(remove_cmd, capture_output=True, text=True)
+        if result.returncode != 0:
+            raise RuntimeError(f"lcov --remove failed: {result.stderr}")
+    else:
+        shutil.copyfile(remove_input, coverage_filtered)
 
     coverage_filtered_size = coverage_filtered.stat().st_size if coverage_filtered.exists() else 0
     if coverage_filtered_size == 0:

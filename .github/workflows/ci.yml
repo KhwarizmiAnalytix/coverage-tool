@@ -25,3 +25,26 @@ jobs:
         run: pip install -e ".[test]"
       - name: Test
         run: python -m pytest tests/ -v
+
+  gcc-integration:
+    name: GCC coverage / ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, ubuntu-latest]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install compiler and coverage tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y g++ lcov
+          python -m pip install -e ".[test]"
+      - name: Collect coverage from an instrumented executable
+        env:
+          COVERAGE_TEST_CXX: g++
+          COVERAGE_TEST_GCOV: gcov
+        run: python -m pytest tests/test_gcc_integration.py -v
