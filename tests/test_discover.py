@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: Copyright (c) 2025-2026 XSigma
+# SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0 OR LicenseRef-Commercial
+
 """Tests for consumer-repo discovery (cwd-based, pip-install safe)."""
 
 from __future__ import annotations

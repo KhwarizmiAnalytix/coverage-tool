@@ -1,7 +1,7 @@
 # Coverage Tools
 
 [![CI](https://github.com/KhwarizmiAnalytix/coverage-tool/actions/workflows/ci.yml/badge.svg)](https://github.com/KhwarizmiAnalytix/coverage-tool/actions/workflows/ci.yml)
-[![License: GPL v3 / Commercial](https://img.shields.io/badge/license-GPL--3.0--or--later%20%2F%20commercial-blue.svg)](LICENSE)
+[![License: noncommercial or commercial](https://img.shields.io/badge/license-noncommercial%20%2F%20commercial-blue.svg)](LICENSE)
 
 Code coverage generation for the project. Supports **GCC** (lcov),
 **Clang** (LLVM), and **MSVC** (OpenCppCoverage) with automatic compiler
@@ -758,3 +758,14 @@ The test suite covers:
 | `No modules found in <source_dir>` | `--filter` folder doesn't exist under the project root | Verify `filter` in `coverage.toml` or pass `--filter` explicitly |
 | `--min-coverage was requested but no JSON coverage summary was generated` | `--output=html` was used together with `--min-coverage` | Use `--output=json` or `html-and-json` (the default) when gating on coverage |
 | TOML config silently ignored | Python < 3.11 and `tomli` not installed | `pip install coverage-tool` (pulls in `tomli` automatically) |
+
+## License
+
+<!-- license:begin (managed by lint-tool license) -->
+Dual licensed:
+
+- **Free for noncommercial use**, including research, study and academic work, under [PolyForm-Noncommercial-1.0.0](LICENSE).
+- **Commercial use requires a commercial licence** from XSigma: <licensing@xsigma.co.uk>.
+
+Third-party material keeps its own licence.
+<!-- license:end -->

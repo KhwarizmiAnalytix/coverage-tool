@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: Copyright (c) 2025-2026 XSigma
+# SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0 OR LicenseRef-Commercial
+
 """Output-format handling of the OpenCppCoverage report conversion."""
 
 import tempfile
@@ -12,7 +15,7 @@ class TestUnknownOutputFormat(unittest.TestCase):
     """An unrecognised format must behave like html-and-json."""
 
     def test_unknown_format_saves_the_real_summary(self) -> None:
-        summary = {"files": []}
+        summary: dict[str, list[object]] = {"files": []}
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             with (

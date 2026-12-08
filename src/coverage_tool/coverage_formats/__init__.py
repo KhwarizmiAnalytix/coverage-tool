@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: Copyright (c) 2025-2026 XSigma
+# SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0 OR LicenseRef-Commercial
+
 """Compiler-agnostic coverage format parsing.
 
 Every backend (GCC/lcov, Clang/LLVM, MSVC/OpenCppCoverage) parses its own

@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: Copyright (c) 2025-2026 XSigma
+# SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0 OR LicenseRef-Commercial
+
 """Comprehensive tests for HTML coverage report generation.
 
 Tests cover both HtmlGenerator (direct coverage data) and JsonHtmlGenerator

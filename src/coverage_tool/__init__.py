@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: Copyright (c) 2025-2026 XSigma
+# SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0 OR LicenseRef-Commercial
+
 """Cross-platform C++ code coverage generation tool.
 
 Supports GCC (lcov), Clang (LLVM), and MSVC (OpenCppCoverage) with automatic
