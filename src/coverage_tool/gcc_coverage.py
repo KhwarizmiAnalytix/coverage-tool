@@ -1,4 +1,3 @@
-#!/usr/bin/env python3
 """GCC/gcov-specific code coverage generation.
 
 Handles coverage generation for GCC compiler using lcov/genhtml tools.
@@ -8,13 +7,12 @@ Generates both HTML and JSON coverage reports with consistent styling.
 import argparse
 import fnmatch
 import json
+import logging
 import shutil
 import subprocess
 import sys
 from pathlib import Path
-from typing import Optional
-
-import logging
+from typing import Any, Optional
 
 from .common import discover_modules, get_config
 from .coverage_formats import build_summary_json, parse_lcov, to_line_dicts
@@ -33,7 +31,7 @@ def _check_required_tools() -> tuple[bool, list[str]]:
     return len(missing) == 0, missing
 
 
-def _generate_json_from_lcov(lcov_file: Path, output_dir: Path) -> dict:
+def _generate_json_from_lcov(lcov_file: Path, output_dir: Path) -> dict[str, Any]:
     """Generate JSON coverage report from LCOV data.
 
     Args:
@@ -56,11 +54,14 @@ def _generate_json_from_lcov(lcov_file: Path, output_dir: Path) -> dict:
         print(f"JSON coverage report saved to: {json_file}")
         return summary
     except OSError as e:
-        raise RuntimeError(f"Failed to generate JSON from LCOV data in {lcov_file}: {e}") from e
+        raise RuntimeError(
+            f"Failed to generate JSON from LCOV data in {lcov_file}: {e}"
+        ) from e
 
 
-def _generate_html_from_lcov(lcov_file: Path, output_dir: Path,
-                             source_root: str = "") -> None:
+def _generate_html_from_lcov(
+    lcov_file: Path, output_dir: Path, source_root: str = ""
+) -> None:
     """Generate HTML coverage report directly from LCOV data using custom templates.
 
     Args:
@@ -84,14 +85,19 @@ def _generate_html_from_lcov(lcov_file: Path, output_dir: Path,
         generator.generate_report(covered_lines, uncovered_lines, execution_counts)
         print(f"HTML coverage report generated at: {html_dir}/index.html")
     except OSError as e:
-        raise RuntimeError(f"Failed to generate HTML from LCOV data in {lcov_file}: {e}") from e
+        raise RuntimeError(
+            f"Failed to generate HTML from LCOV data in {lcov_file}: {e}"
+        ) from e
 
 
-def generate_lcov_coverage(build_dir: Path, modules: list[str],
-                          exclude_patterns: Optional[list[str]] = None,
-                          verbose: bool = False,
-                          output_format: str = "json",
-                          source_root: str = "") -> Optional[dict]:
+def generate_lcov_coverage(
+    build_dir: Path,
+    modules: list[str],
+    exclude_patterns: Optional[list[str]] = None,
+    verbose: bool = False,
+    output_format: str = "json",
+    source_root: str = "",
+) -> Optional[dict[str, Any]]:
     """
     Generate LCOV coverage report from build directory.
 
@@ -100,7 +106,8 @@ def generate_lcov_coverage(build_dir: Path, modules: list[str],
         modules: List of modules to include in coverage (currently informational
             only — lcov captures the whole build directory and filtering is done
             via exclude_patterns; kept for CLI/API symmetry with the other backends)
-        exclude_patterns: List of patterns to exclude (e.g., ['/usr/*', '*/ThirdParty/*'])
+        exclude_patterns: List of patterns to exclude
+            (e.g., ['/usr/*', '*/ThirdParty/*'])
         verbose: Enable verbose output for debugging
         output_format: Output format - 'json', 'html', or 'html-and-json'
         source_root: Root directory for source files (for relative paths).
@@ -130,8 +137,12 @@ def generate_lcov_coverage(build_dir: Path, modules: list[str],
     default_excludes = cfg["exclude_patterns"]
     # Sources under the build tree are fetched dependencies (_deps/googletest)
     # or generated files, never the project's own.
-    build_dir_patterns = sorted({f"{Path(build_dir)}/*", f"{Path(build_dir).resolve()}/*"})
-    exclude_patterns = list(set(default_excludes + exclude_patterns + build_dir_patterns))
+    build_dir_patterns = sorted(
+        {f"{Path(build_dir)}/*", f"{Path(build_dir).resolve()}/*"}
+    )
+    exclude_patterns = list(
+        set(default_excludes + exclude_patterns + build_dir_patterns)
+    )
 
     coverage_info = build_dir / "coverage.info"
     coverage_filtered = build_dir / "coverage_filtered.info"
@@ -147,10 +158,13 @@ def generate_lcov_coverage(build_dir: Path, modules: list[str],
 
     capture_cmd = [
         "lcov",
-        "--directory", str(build_dir),
+        "--directory",
+        str(build_dir),
         "--capture",
-        "--ignore-errors", ",".join(cfg["lcov_ignore_errors"]),
-        "--output-file", str(coverage_info)
+        "--ignore-errors",
+        ",".join(cfg["lcov_ignore_errors"]),
+        "--output-file",
+        str(coverage_info),
     ]
 
     if verbose:
@@ -211,7 +225,8 @@ def generate_lcov_coverage(build_dir: Path, modules: list[str],
     with remove_input.open(encoding="utf-8") as stream:
         sources = [line[3:].strip() for line in stream if line.startswith("SF:")]
     matching_patterns = sorted(
-        pattern for pattern in exclude_patterns
+        pattern
+        for pattern in exclude_patterns
         if any(fnmatch.fnmatchcase(source, pattern) for source in sources)
     )
     print(f"Filtering exclusions: {matching_patterns}")
@@ -230,7 +245,9 @@ def generate_lcov_coverage(build_dir: Path, modules: list[str],
     else:
         shutil.copyfile(remove_input, coverage_filtered)
 
-    coverage_filtered_size = coverage_filtered.stat().st_size if coverage_filtered.exists() else 0
+    coverage_filtered_size = (
+        coverage_filtered.stat().st_size if coverage_filtered.exists() else 0
+    )
     if coverage_filtered_size == 0:
         raise RuntimeError(
             "coverage_filtered.info is empty after filtering — the exclusion "
@@ -242,16 +259,22 @@ def generate_lcov_coverage(build_dir: Path, modules: list[str],
 
     print("Coverage data filtered.")
 
-    summary: Optional[dict] = None
+    summary: Optional[dict[str, Any]] = None
     if output_format in ("json", "html-and-json"):
         print("Generating JSON coverage report...")
         summary = _generate_json_from_lcov(coverage_filtered, coverage_report_dir)
-        print(f"[OK] JSON coverage report generated at {coverage_report_dir}/coverage_summary.json")
+        print(
+            f"[OK] JSON coverage report generated at "
+            f"{coverage_report_dir}/coverage_summary.json"
+        )
 
     if output_format in ("html", "html-and-json"):
         print(f"Generating HTML report to {coverage_report_dir}...")
         _generate_html_from_lcov(coverage_filtered, coverage_report_dir, source_root)
-        print(f"[OK] HTML coverage report generated at {coverage_report_dir}/html/index.html")
+        print(
+            f"[OK] HTML coverage report generated at "
+            f"{coverage_report_dir}/html/index.html"
+        )
 
     if output_format not in ("json", "html", "html-and-json"):
         print(f"Warning: Unknown output format '{output_format}', defaulting to JSON")
@@ -260,8 +283,8 @@ def generate_lcov_coverage(build_dir: Path, modules: list[str],
     return summary
 
 
-def main():
-    """Main entry point for command-line usage."""
+def main() -> None:
+    """Parse the command line and generate the GCC coverage reports."""
     parser = argparse.ArgumentParser(
         description="GCC Coverage Report Generator",
         formatter_class=argparse.RawDescriptionHelpFormatter,
@@ -276,38 +299,35 @@ Examples:
   python -m coverage_tool.gcc_coverage --build=build_ninja_python --filter=Library
 
   # Generate HTML report directly
-  python -m coverage_tool.gcc_coverage --build=build_ninja_python --filter=Library --output=html
+  python -m coverage_tool.gcc_coverage --build=build_ninja_python --filter=Library \\
+      --output=html
 
   # Verbose output
-  python -m coverage_tool.gcc_coverage --build=build_ninja_python --filter=Library --output=html --verbose
-        """
+  python -m coverage_tool.gcc_coverage --build=build_ninja_python --filter=Library \\
+      --output=html --verbose
+        """,
     )
 
     parser.add_argument(
-        "--build",
-        required=True,
-        help="Build directory path containing .gcda files"
+        "--build", required=True, help="Build directory path containing .gcda files"
     )
     parser.add_argument(
-        "--filter",
-        default="Library",
-        help="Filter folder name (default: Library)"
+        "--filter", default="Library", help="Filter folder name (default: Library)"
     )
     parser.add_argument(
-        "--output", "-o",
+        "--output",
+        "-o",
         choices=["json", "html", "html-and-json"],
         default="json",
-        help="Output format: json (default), html, or html-and-json"
+        help="Output format: json (default), html, or html-and-json",
     )
     parser.add_argument(
-        "--verbose",
-        action="store_true",
-        help="Enable verbose output for debugging"
+        "--verbose", action="store_true", help="Enable verbose output for debugging"
     )
     parser.add_argument(
         "--exclude",
         action="append",
-        help="Additional exclusion patterns (can be specified multiple times)"
+        help="Additional exclusion patterns (can be specified multiple times)",
     )
 
     args = parser.parse_args()
@@ -352,6 +372,7 @@ Examples:
         print(f"Error: {e}", file=sys.stderr)
         if args.verbose:
             import traceback
+
             traceback.print_exc()
         sys.exit(1)
 

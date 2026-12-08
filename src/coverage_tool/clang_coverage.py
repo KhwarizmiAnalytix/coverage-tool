@@ -1,4 +1,3 @@
-#!/usr/bin/env python3
 """Clang/LLVM-specific code coverage generation.
 
 Handles coverage generation for Clang compiler using LLVM coverage tools
@@ -6,12 +5,12 @@ Handles coverage generation for Clang compiler using LLVM coverage tools
 """
 
 import json
+import logging
 import os
 import re
 import subprocess
 from pathlib import Path
-from typing import Optional
-import logging
+from typing import Any, Optional
 
 from .common import (
     discover_tests_via_ctest,
@@ -34,8 +33,7 @@ def _clang_major_version() -> Optional[int]:
     for candidate in ["clang", "clang-cl"]:
         try:
             result = subprocess.run(
-                [candidate, "--version"],
-                capture_output=True, text=True, check=True
+                [candidate, "--version"], capture_output=True, text=True, check=True
             )
             m = re.search(r"version\s+(\d+)", result.stdout)
             if m:
@@ -60,16 +58,14 @@ def _resolve_llvm_tool(base_name: str) -> str:
         versioned = f"{base_name}-{major}"
         try:
             subprocess.run(
-                [versioned, "--version"],
-                capture_output=True, text=True, check=True
+                [versioned, "--version"], capture_output=True, text=True, check=True
             )
             logger.info("Using %s (matches clang %d)", versioned, major)
             _llvm_tool_cache[base_name] = versioned
             return versioned
         except (subprocess.CalledProcessError, FileNotFoundError):
             logger.warning(
-                "%s not found; falling back to unversioned %s ",
-                versioned, base_name
+                "%s not found; falling back to unversioned %s ", versioned, base_name
             )
 
     _llvm_tool_cache[base_name] = base_name
@@ -89,10 +85,7 @@ def _validate_llvm_tools() -> None:
         tool = _resolve_llvm_tool(tool_base)
         try:
             subprocess.run(
-                [tool, "--version"],
-                capture_output=True,
-                text=True,
-                check=True
+                [tool, "--version"], capture_output=True, text=True, check=True
             )
         except (subprocess.CalledProcessError, FileNotFoundError) as e:
             raise RuntimeError(
@@ -101,10 +94,13 @@ def _validate_llvm_tools() -> None:
             ) from e
 
 
-def _generate_json_export(coverage_dir: Path, binaries: list[str],
-                         output_format: str = "html-and-json",
-                         source_root: str = "",
-                         ignore_regex: Optional[list[str]] = None) -> Optional[dict]:
+def _generate_json_export(
+    coverage_dir: Path,
+    binaries: list[str],
+    output_format: str = "html-and-json",
+    source_root: str = "",
+    ignore_regex: Optional[list[str]] = None,
+) -> Optional[dict[str, Any]]:
     """Generate JSON/HTML coverage export using llvm-cov export with lcov format.
 
     Note: LLVM 21.1.0 doesn't support JSON format directly, so we use lcov
@@ -127,12 +123,11 @@ def _generate_json_export(coverage_dir: Path, binaries: list[str],
     _validate_llvm_tools()
 
     lcov_file = coverage_dir / "coverage.lcov"
-    export_cmd = [
-        _resolve_llvm_tool("llvm-cov"), "export"
-    ] + binaries + [
-        f"-instr-profile={coverage_dir / 'all-merged.profdata'}",
-        "-format=lcov"
-    ]
+    export_cmd = (
+        [_resolve_llvm_tool("llvm-cov"), "export"]
+        + binaries
+        + [f"-instr-profile={coverage_dir / 'all-merged.profdata'}", "-format=lcov"]
+    )
 
     if ignore_regex is None:
         ignore_regex = get_config()["llvm_ignore_regex"]
@@ -154,11 +149,14 @@ def _generate_json_export(coverage_dir: Path, binaries: list[str],
         f.write(result.stdout)
     print(f"LCOV file generated: {lcov_file}")
 
-    return _generate_summary_json_from_lcov(lcov_file, coverage_dir, output_format, source_root)
+    return _generate_summary_json_from_lcov(
+        lcov_file, coverage_dir, output_format, source_root
+    )
 
 
-def _generate_html_from_lcov(lcov_file: Path, coverage_dir: Path,
-                             source_root: str = "") -> None:
+def _generate_html_from_lcov(
+    lcov_file: Path, coverage_dir: Path, source_root: str = ""
+) -> None:
     """Generate HTML coverage report directly from LCOV data.
 
     Args:
@@ -182,12 +180,17 @@ def _generate_html_from_lcov(lcov_file: Path, coverage_dir: Path,
         generator.generate_report(covered_lines, uncovered_lines, execution_counts)
         print(f"[OK] HTML coverage report generated at: {html_dir}/index.html")
     except OSError as e:
-        raise RuntimeError(f"Failed to generate HTML from LCOV data in {lcov_file}: {e}") from e
+        raise RuntimeError(
+            f"Failed to generate HTML from LCOV data in {lcov_file}: {e}"
+        ) from e
 
 
-def _generate_summary_json_from_lcov(lcov_file: Path, coverage_dir: Path,
-                                     output_format: str = "html-and-json",
-                                     source_root: str = "") -> Optional[dict]:
+def _generate_summary_json_from_lcov(
+    lcov_file: Path,
+    coverage_dir: Path,
+    output_format: str = "html-and-json",
+    source_root: str = "",
+) -> Optional[dict[str, Any]]:
     """Generate summary JSON and/or HTML from LCOV coverage data.
 
     Args:
@@ -209,10 +212,13 @@ def _generate_summary_json_from_lcov(lcov_file: Path, coverage_dir: Path,
         raise RuntimeError(f"Failed to parse LCOV data in {lcov_file}: {e}") from e
 
     if output_format not in ("json", "html", "html-and-json"):
-        print(f"Warning: Unknown output format '{output_format}', defaulting to html-and-json")
+        print(
+            f"Warning: Unknown output format '{output_format}', "
+            "defaulting to html-and-json"
+        )
         output_format = "html-and-json"
 
-    result_summary: Optional[dict] = None
+    result_summary: Optional[dict[str, Any]] = None
 
     if output_format in ("json", "html-and-json"):
         summary_file = coverage_dir / "coverage_summary.json"
@@ -228,7 +234,7 @@ def _generate_summary_json_from_lcov(lcov_file: Path, coverage_dir: Path,
 
 
 def _module_test_runs(
-    ctest_tests: dict[str, dict], module_name: str, exe_pattern: str
+    ctest_tests: dict[str, dict[str, Any]], module_name: str, exe_pattern: str
 ) -> list[tuple[Path, Optional[Path]]]:
     """Return each distinct (executable, working directory) to run for a module.
 
@@ -249,7 +255,8 @@ def _module_test_runs(
     """
     module_lower = module_name.lower()
     matches = [
-        info for info in ctest_tests.values()
+        info
+        for info in ctest_tests.values()
         if any(label.lower() == module_lower for label in info["labels"])
     ]
     if not matches:
@@ -287,7 +294,7 @@ def prepare_llvm_coverage(
     module_name: str,
     binaries_list: str,
     profraw_list: str,
-    ctest_tests: Optional[dict[str, dict]] = None,
+    ctest_tests: Optional[dict[str, dict[str, Any]]] = None,
 ) -> bool:
     """Discover and run the test executables for a specific module.
 
@@ -365,11 +372,17 @@ def prepare_llvm_coverage(
             profraw_file.unlink()
 
         env = os.environ.copy()
-        env['LLVM_PROFILE_FILE'] = str(profraw_file)
+        env["LLVM_PROFILE_FILE"] = str(profraw_file)
         run_dir = cwd if cwd is not None and cwd.is_dir() else executable.parent
         try:
-            subprocess.run([str(executable)], env=env, check=False, cwd=str(run_dir),
-                           capture_output=True, text=True)
+            subprocess.run(
+                [str(executable)],
+                env=env,
+                check=False,
+                cwd=str(run_dir),
+                capture_output=True,
+                text=True,
+            )
         except (subprocess.CalledProcessError, FileNotFoundError, OSError) as e:
             print(f"Warning: Could not execute {executable.name}: {e}")
             continue
@@ -391,7 +404,7 @@ def prepare_llvm_coverage(
         return False
 
     # Only write to the lists after the test runs produced profile data.
-    with open(binaries_list, 'a') as f:
+    with open(binaries_list, "a") as f:
         if dll_path is not None:
             print(f"Adding {dll_path} to binaries list")
             f.write(f"-object={dll_path}\n")
@@ -399,7 +412,7 @@ def prepare_llvm_coverage(
             print(f"Adding {obj} to binaries list")
             f.write(f"-object={obj}\n")
 
-    with open(profraw_list, 'a') as f:
+    with open(profraw_list, "a") as f:
         for profraw_file in profraw_files:
             print(f"Adding {profraw_file} to profraw list")
             f.write(f"{profraw_file}\n")
@@ -414,8 +427,8 @@ def generate_llvm_coverage(
     llvm_ignore_regex: Optional[list[str]] = None,
     exclude_patterns: Optional[list[str]] = None,
     verbose: bool = False,
-    output_format: str = "html-and-json"
-) -> Optional[dict]:
+    output_format: str = "html-and-json",
+) -> Optional[dict[str, Any]]:
     """Generate code coverage using LLVM (for Clang).
 
     Args:
@@ -423,7 +436,8 @@ def generate_llvm_coverage(
         modules: List of module names to analyze.
         source_folder: Path to source folder containing modules.
         llvm_ignore_regex: List of regex patterns to ignore. If None, read from config.
-        exclude_patterns: List of file/folder patterns to exclude. If None, read from config
+        exclude_patterns: List of file/folder patterns to exclude.
+            If None, read from config
             (currently unused directly here — llvm_ignore_regex is what's applied to
             llvm-cov export; kept for CLI/API symmetry with the other backends).
         verbose: Enable verbose output for debugging. Default: False.
@@ -464,13 +478,17 @@ def generate_llvm_coverage(
         if ctest_tests:
             print(f"[VERBOSE] CTest reports {len(ctest_tests)} registered test(s)")
         else:
-            print("[VERBOSE] No CTest metadata available; using template-based discovery")
+            print(
+                "[VERBOSE] No CTest metadata available; using template-based discovery"
+            )
 
     successful_modules = 0
     for module in modules:
         if verbose:
             print(f"[VERBOSE] Processing module: {module}")
-        if prepare_llvm_coverage(build_dir, module, str(binaries_list), str(profraw_list), ctest_tests):
+        if prepare_llvm_coverage(
+            build_dir, module, str(binaries_list), str(profraw_list), ctest_tests
+        ):
             successful_modules += 1
             if verbose:
                 print(f"[VERBOSE] Successfully processed module: {module}")
@@ -483,7 +501,7 @@ def generate_llvm_coverage(
     print(f"Successfully processed {successful_modules}/{len(modules)} modules")
 
     print("Merging profile data...")
-    profraw_files = [f for f in profraw_list.read_text().strip().split('\n') if f]
+    profraw_files = [f for f in profraw_list.read_text().strip().split("\n") if f]
 
     if verbose:
         print(f"[VERBOSE] Found {len(profraw_files)} profraw files:")
@@ -494,8 +512,11 @@ def generate_llvm_coverage(
         raise RuntimeError("No profraw files generated")
 
     merge_cmd = [
-        _resolve_llvm_tool("llvm-profdata"), "merge", "-o",
-        str(coverage_dir / "all-merged.profdata"), "-sparse"
+        _resolve_llvm_tool("llvm-profdata"),
+        "merge",
+        "-o",
+        str(coverage_dir / "all-merged.profdata"),
+        "-sparse",
     ] + profraw_files
 
     if verbose:
@@ -504,7 +525,7 @@ def generate_llvm_coverage(
     subprocess.run(merge_cmd, check=True)
 
     print("Generating coverage report...")
-    binaries = [b for b in binaries_list.read_text().strip().split('\n') if b]
+    binaries = [b for b in binaries_list.read_text().strip().split("\n") if b]
 
     if verbose:
         print(f"[VERBOSE] Found {len(binaries)} binaries:")
@@ -516,5 +537,6 @@ def generate_llvm_coverage(
     # or generated files, never the project's own; a static build links them
     # into the test executables with coverage instrumentation.
     ignore_regex = list(llvm_ignore_regex) + _build_dir_regexes(build_dir)
-    return _generate_json_export(coverage_dir, binaries, output_format,
-                                 str(source_folder), ignore_regex)
+    return _generate_json_export(
+        coverage_dir, binaries, output_format, str(source_folder), ignore_regex
+    )

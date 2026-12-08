@@ -7,7 +7,7 @@ Useful for CI/CD pipelines that need to generate reports from JSON data.
 
 import json
 from pathlib import Path
-from typing import Dict, Optional
+from typing import Any
 
 from .templates import COMMON_CSS
 
@@ -19,8 +19,9 @@ class JsonHtmlGenerator:
     including summary metrics and per-file coverage details.
     """
 
-    def __init__(self, output_dir: Path, source_root: str = "",
-                 preserve_hierarchy: bool = True):
+    def __init__(
+        self, output_dir: Path, source_root: str = "", preserve_hierarchy: bool = True
+    ):
         """Initialize the HTML generator.
 
         Args:
@@ -61,18 +62,18 @@ class JsonHtmlGenerator:
             ValueError: If file_path is not under source_root.
         """
         if not self.source_root:
-            return Path(file_path).name
+            return Path(Path(file_path).name)
 
         file_norm = self._normalize_path(file_path)
         root_norm = self._normalize_path(self.source_root)
 
         # Ensure root_norm ends with / for proper prefix matching
-        if not root_norm.endswith('/'):
-            root_norm += '/'
+        if not root_norm.endswith("/"):
+            root_norm += "/"
 
         # Handle case-insensitive comparison on Windows
         if file_norm.lower().startswith(root_norm.lower()):
-            rel = file_norm[len(root_norm):]
+            rel = file_norm[len(root_norm) :]
             return Path(rel)
 
         raise ValueError(f"{file_path} not under {self.source_root}")
@@ -90,12 +91,12 @@ class JsonHtmlGenerator:
             FileNotFoundError: If the JSON file does not exist.
             ValueError: If the JSON file is invalid.
         """
-        with open(json_file, 'r', encoding='utf-8') as f:
+        with open(json_file, "r", encoding="utf-8") as f:
             data = json.load(f)
 
         return self.generate_from_dict(data)
 
-    def generate_from_dict(self, data: dict) -> Path:
+    def generate_from_dict(self, data: dict[str, Any]) -> Path:
         """Generate HTML report from JSON data dictionary.
 
         Args:
@@ -107,7 +108,7 @@ class JsonHtmlGenerator:
         # Generate index page
         index_html = self._generate_index(data)
         index_file = self.output_dir / "index.html"
-        with open(index_file, 'w', encoding='utf-8') as f:
+        with open(index_file, "w", encoding="utf-8") as f:
             f.write(index_html)
 
         # Generate per-file pages
@@ -129,13 +130,13 @@ class JsonHtmlGenerator:
                 else:
                     file_path = self.output_dir / f"{Path(file_name).name}.html"
 
-                with open(file_path, 'w', encoding='utf-8') as f:
+                with open(file_path, "w", encoding="utf-8") as f:
                     f.write(file_html)
 
         print(f"HTML report generated at: {index_file}")
         return index_file
 
-    def _generate_index(self, data: dict) -> str:
+    def _generate_index(self, data: dict[str, Any]) -> str:
         """Generate the index/summary HTML page.
 
         Args:
@@ -208,9 +209,11 @@ class JsonHtmlGenerator:
 """
 
         # Sort files by line coverage percentage in descending order (highest first)
-        sorted_files = sorted(files,
-                             key=lambda f: f.get("line_coverage", {}).get("percent", 0.0),
-                             reverse=True)
+        sorted_files = sorted(
+            files,
+            key=lambda f: f.get("line_coverage", {}).get("percent", 0.0),
+            reverse=True,
+        )
 
         for file_info in sorted_files:
             file_name = file_info.get("file", "unknown")
@@ -226,8 +229,9 @@ class JsonHtmlGenerator:
             if self.preserve_hierarchy and self.source_root:
                 try:
                     rel_path = self._resolve_relative_path(file_name)
-                    file_link = str(rel_path.with_suffix(
-                        rel_path.suffix + '.html')).replace('\\', '/')
+                    file_link = str(
+                        rel_path.with_suffix(rel_path.suffix + ".html")
+                    ).replace("\\", "/")
                 except ValueError:
                     # Fallback to flat structure if path resolution fails
                     file_link = f"{Path(file_name).name}.html"
@@ -253,7 +257,9 @@ class JsonHtmlGenerator:
 """
         return html
 
-    def _generate_file_page(self, file_info: dict, file_path: str = "") -> str:
+    def _generate_file_page(
+        self, file_info: dict[str, Any], file_path: str = ""
+    ) -> str:
         """Generate a per-file coverage report page.
 
         Args:
@@ -296,8 +302,10 @@ class JsonHtmlGenerator:
         .header {{ background-color: #007bff; color: white; padding: 20px; }}
         .header h1 {{ margin: 0; font-size: 24px; }}
         .header p {{ margin: 5px 0 0 0; font-size: 14px; }}
-        .stats {{ display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; padding: 20px; background-color: #f8f9fa; }}
-        .stat {{ padding: 10px; background-color: white; border-radius: 5px; border-left: 4px solid #007bff; }}
+        .stats {{ display: grid; grid-template-columns: repeat(3, 1fr);
+            gap: 10px; padding: 20px; background-color: #f8f9fa; }}
+        .stat {{ padding: 10px; background-color: white; border-radius: 5px;
+            border-left: 4px solid #007bff; }}
         .stat-label {{ font-size: 12px; color: #666; }}
         .stat-value {{ font-size: 18px; font-weight: bold; }}
         .details {{ padding: 20px; }}
@@ -315,7 +323,7 @@ class JsonHtmlGenerator:
             <h1>Coverage Report: {file_name}</h1>
             <p>File coverage analysis</p>
         </div>
-        
+
         <div class="stats">
             <div class="stat">
                 <div class="stat-label">Line Coverage</div>
@@ -335,24 +343,24 @@ class JsonHtmlGenerator:
             <div class="detail-row">
                 <div class="detail-label">Line Coverage Details:</div>
                 <div class="detail-value">
-                    Total: {line_cov.get("total", 0)} | 
-                    Covered: {line_cov.get("covered", 0)} | 
+                    Total: {line_cov.get("total", 0)} |
+                    Covered: {line_cov.get("covered", 0)} |
                     Uncovered: {line_cov.get("uncovered", 0)}
                 </div>
             </div>
             <div class="detail-row">
                 <div class="detail-label">Function Coverage Details:</div>
                 <div class="detail-value">
-                    Total: {func_cov.get("total", 0)} | 
-                    Covered: {func_cov.get("covered", 0)} | 
+                    Total: {func_cov.get("total", 0)} |
+                    Covered: {func_cov.get("covered", 0)} |
                     Uncovered: {func_cov.get("uncovered", 0)}
                 </div>
             </div>
             <div class="detail-row">
                 <div class="detail-label">Region Coverage Details:</div>
                 <div class="detail-value">
-                    Total: {region_cov.get("total", 0)} | 
-                    Covered: {region_cov.get("covered", 0)} | 
+                    Total: {region_cov.get("total", 0)} |
+                    Covered: {region_cov.get("covered", 0)} |
                     Uncovered: {region_cov.get("uncovered", 0)}
                 </div>
             </div>
@@ -366,4 +374,3 @@ class JsonHtmlGenerator:
 </html>
 """
         return html
-

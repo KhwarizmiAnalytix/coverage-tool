@@ -1,4 +1,3 @@
-#!/usr/bin/env python3
 """MSVC-specific code coverage generation.
 
 Handles coverage generation for MSVC compiler using OpenCppCoverage tool.
@@ -6,12 +5,12 @@ Generates both HTML and JSON coverage reports.
 """
 
 import json
+import logging
 import re
 import subprocess
 import xml.etree.ElementTree as ET
 from pathlib import Path
-from typing import Optional
-import logging
+from typing import Any, Optional
 
 from .common import (
     discover_test_executables,
@@ -19,7 +18,7 @@ from .common import (
     get_config,
     get_platform_config,
 )
-from .coverage_formats import FileCoverage, build_summary_json, parse_cobertura
+from .coverage_formats import build_summary_json, FileCoverage, parse_cobertura
 
 logger = logging.getLogger(__name__)
 
@@ -28,7 +27,9 @@ logger = logging.getLogger(__name__)
 _DRIVE_LETTERS = tuple(f"{letter}:" for letter in "CDEFGHIJKLMNOPQRSTUVWXYZ")
 
 
-def _generate_detailed_html_reports(html_dir: Path, raw_dir: Path, source_root: str) -> bool:
+def _generate_detailed_html_reports(
+    html_dir: Path, raw_dir: Path, source_root: str
+) -> bool:
     """Generate detailed line-by-line HTML reports from Cobertura XML.
 
     Extracts source code and coverage data to create detailed per-file HTML reports
@@ -54,11 +55,13 @@ def _generate_detailed_html_reports(html_dir: Path, raw_dir: Path, source_root: 
             print("No Cobertura XML files found, skipping detailed HTML generation")
             return False
 
-        covered_lines: dict[str, set] = {}
-        uncovered_lines: dict[str, set] = {}
-        execution_counts: dict[str, dict] = {}
+        covered_lines: dict[str, set[int]] = {}
+        uncovered_lines: dict[str, set[int]] = {}
+        execution_counts: dict[str, dict[int, int]] = {}
 
-        print(f"Parsing {len(xml_files)} Cobertura XML file(s) for detailed coverage...")
+        print(
+            f"Parsing {len(xml_files)} Cobertura XML file(s) for detailed coverage..."
+        )
 
         for xml_file in xml_files:
             print(f"  Processing {xml_file.name}...")
@@ -70,14 +73,14 @@ def _generate_detailed_html_reports(html_dir: Path, raw_dir: Path, source_root: 
 
             for filename, file_cov in parsed.items():
                 # Normalize path - convert to absolute Windows path
-                norm_path = filename.replace('/', '\\')
+                norm_path = filename.replace("/", "\\")
                 if not norm_path.startswith(_DRIVE_LETTERS):
                     # Relative path - prepend C: drive
-                    norm_path = 'C:\\' + norm_path
+                    norm_path = "C:\\" + norm_path
 
                 # Filter to only include source files from the source_root
                 if source_root:
-                    norm_src = source_root.replace('/', '\\').lower()
+                    norm_src = source_root.replace("/", "\\").lower()
                     if norm_src not in norm_path.lower():
                         continue
 
@@ -95,10 +98,12 @@ def _generate_detailed_html_reports(html_dir: Path, raw_dir: Path, source_root: 
                     execution_counts[norm_path] = counts
                 elif source_root:
                     # Try to find the file in the source_root
-                    parts = norm_path.split('\\')
+                    parts = norm_path.split("\\")
                     try:
-                        lib_idx = next(i for i, p in enumerate(parts) if p.lower() == 'library')
-                        rel_path = '\\'.join(parts[lib_idx:])
+                        lib_idx = next(
+                            i for i, p in enumerate(parts) if p.lower() == "library"
+                        )
+                        rel_path = "\\".join(parts[lib_idx:])
                         full_path = Path(source_root).parent / rel_path
                         if full_path.exists():
                             covered_lines[str(full_path)] = covered
@@ -123,7 +128,9 @@ def _generate_detailed_html_reports(html_dir: Path, raw_dir: Path, source_root: 
         raise RuntimeError(f"Failed to generate detailed HTML reports: {e}") from e
 
 
-def _generate_json_summary(html_dir: Path, output_dir: Path, raw_dir: Optional[Path] = None) -> dict:
+def _generate_json_summary(
+    html_dir: Path, output_dir: Path, raw_dir: Optional[Path] = None
+) -> dict[str, Any]:
     """Generate JSON coverage summary from OpenCppCoverage output.
 
     Prefers Cobertura XML (routed through the shared coverage_formats model,
@@ -146,7 +153,10 @@ def _generate_json_summary(html_dir: Path, output_dir: Path, raw_dir: Optional[P
     if raw_dir and raw_dir.exists():
         xml_files = list(raw_dir.glob("*.xml"))
         if xml_files:
-            print(f"Found {len(xml_files)} Cobertura XML file(s), parsing for detailed coverage...")
+            print(
+                f"Found {len(xml_files)} Cobertura XML file(s), "
+                "parsing for detailed coverage..."
+            )
             for xml_file in xml_files:
                 try:
                     parsed = parse_cobertura(xml_file)
@@ -171,14 +181,16 @@ def _generate_json_summary(html_dir: Path, output_dir: Path, raw_dir: Optional[P
         print(f"Warning: OpenCppCoverage index.html not found at {index_file}")
         return summary
 
-    with open(index_file, encoding='utf-8', errors='ignore') as f:
+    with open(index_file, encoding="utf-8", errors="ignore") as f:
         content = f.read()
-        coverage_pattern = r'(\d+(?:\.\d+)?)\s*%'
+        coverage_pattern = r"(\d+(?:\.\d+)?)\s*%"
         matches = re.findall(coverage_pattern, content)
         if matches:
             try:
                 overall_coverage = float(matches[0])
-                summary["summary"]["line_coverage"]["percent"] = round(overall_coverage, 2)
+                summary["summary"]["line_coverage"]["percent"] = round(
+                    overall_coverage, 2
+                )
             except (ValueError, IndexError):
                 pass
 
@@ -188,16 +200,23 @@ def _generate_json_summary(html_dir: Path, output_dir: Path, raw_dir: Optional[P
         if html_file.name == "index.html":
             continue
         try:
-            with open(html_file, encoding='utf-8', errors='ignore') as f:
+            with open(html_file, encoding="utf-8", errors="ignore") as f:
                 file_content = f.read()
-                file_data = {
+                file_data: dict[str, Any] = {
                     "file": html_file.stem,
-                    "line_coverage": {"total": 0, "covered": 0, "uncovered": 0, "percent": 0.0},
+                    "line_coverage": {
+                        "total": 0,
+                        "covered": 0,
+                        "uncovered": 0,
+                        "percent": 0.0,
+                    },
                 }
-                coverage_match = re.search(r'(\d+(?:\.\d+)?)\s*%', file_content)
+                coverage_match = re.search(r"(\d+(?:\.\d+)?)\s*%", file_content)
                 if coverage_match:
                     try:
-                        file_data["line_coverage"]["percent"] = round(float(coverage_match.group(1)), 2)
+                        file_data["line_coverage"]["percent"] = round(
+                            float(coverage_match.group(1)), 2
+                        )
                     except ValueError:
                         pass
                 summary["files"].append(file_data)
@@ -207,7 +226,7 @@ def _generate_json_summary(html_dir: Path, output_dir: Path, raw_dir: Optional[P
     return summary
 
 
-def _save_json_report(summary: dict, output_dir: Path) -> None:
+def _save_json_report(summary: dict[str, Any], output_dir: Path) -> None:
     """Save JSON coverage summary to file.
 
     Args:
@@ -219,7 +238,7 @@ def _save_json_report(summary: dict, output_dir: Path) -> None:
     """
     try:
         json_file = output_dir / "coverage_summary.json"
-        with open(json_file, 'w', encoding='utf-8') as f:
+        with open(json_file, "w", encoding="utf-8") as f:
             json.dump(summary, f, indent=2)
         print(f"[OK] JSON coverage report saved to: {json_file}")
     except OSError as e:
@@ -243,8 +262,12 @@ def _verify_html_report(html_dir: Path) -> bool:
         return False
 
 
-def _generate_json_from_html(html_dir: Path, output_dir: Path, raw_dir: Optional[Path] = None,
-                             output_format: str = "html-and-json") -> Optional[dict]:
+def _generate_json_from_html(
+    html_dir: Path,
+    output_dir: Path,
+    raw_dir: Optional[Path] = None,
+    output_format: str = "html-and-json",
+) -> Optional[dict[str, Any]]:
     """Generate JSON coverage report from OpenCppCoverage output.
 
     Args:
@@ -256,19 +279,19 @@ def _generate_json_from_html(html_dir: Path, output_dir: Path, raw_dir: Optional
     Returns:
         The coverage summary dict if JSON output was generated, else None.
     """
-    summary: Optional[dict] = _generate_json_summary(html_dir, output_dir, raw_dir)
+    if output_format not in ("json", "html", "html-and-json"):
+        print(
+            f"Warning: Unknown output format '{output_format}', "
+            "defaulting to html-and-json"
+        )
+        output_format = "html-and-json"
 
+    summary: Optional[dict[str, Any]] = None
     if output_format in ("json", "html-and-json"):
+        summary = _generate_json_summary(html_dir, output_dir, raw_dir)
         _save_json_report(summary, output_dir)
-    else:
-        summary = None
 
     if output_format in ("html", "html-and-json"):
-        _verify_html_report(html_dir)
-
-    if output_format not in ("json", "html", "html-and-json"):
-        print(f"Warning: Unknown output format '{output_format}', defaulting to html-and-json")
-        _save_json_report(summary, output_dir)
         _verify_html_report(html_dir)
 
     return summary
@@ -280,18 +303,20 @@ def generate_msvc_coverage(
     source_folder: Path,
     exclude_patterns: Optional[list[str]] = None,
     verbose: bool = False,
-    output_format: str = "html-and-json"
-) -> Optional[dict]:
+    output_format: str = "html-and-json",
+) -> Optional[dict[str, Any]]:
     """Generate code coverage using opencppcoverage (for MSVC on Windows).
 
     Generates HTML reports in html/ folder and raw coverage data in raw/ folder.
-    Uses coverage.toml / get_config() for all configurable parameters including exclude patterns.
+    Uses coverage.toml / get_config() for all configurable parameters,
+    including exclude patterns.
 
     Args:
         build_dir: Path to build directory.
         modules: List of module names to analyze.
         source_folder: Path to source folder containing modules.
-        exclude_patterns: List of patterns to exclude from coverage. If None, read from config.
+        exclude_patterns: List of patterns to exclude from coverage.
+            If None, read from config.
         verbose: Enable verbose output for debugging. Default: False.
         output_format: Output format - 'json', 'html', or 'html-and-json'
 
@@ -373,7 +398,8 @@ def generate_msvc_coverage(
 
         cov_cmd = [
             str(opencpp_path),
-            "--optimized_build",  # suppress false-zero lines caused by inlining in Release builds
+            # Suppresses false-zero lines caused by inlining in Release builds.
+            "--optimized_build",
         ]
         cov_cmd.append(f"--export_type=html:{html_dir}")
 
@@ -422,11 +448,14 @@ def generate_msvc_coverage(
                 capture_output=True,
                 text=True,
                 timeout=verify_timeout,
-                check=False
+                check=False,
             )
 
             if verify_result.returncode != 0:
-                print(f"Warning: Test executable returned non-zero exit code: {verify_result.returncode}")
+                print(
+                    "Warning: Test executable returned non-zero exit code: "
+                    f"{verify_result.returncode}"
+                )
                 if verify_result.stderr:
                     print(f"  Test stderr: {verify_result.stderr[:200]}")
                 if verbose:
@@ -442,7 +471,7 @@ def generate_msvc_coverage(
                 capture_output=True,
                 text=True,
                 check=False,
-                timeout=coverage_timeout
+                timeout=coverage_timeout,
             )
 
             if result.stdout:
@@ -454,7 +483,9 @@ def generate_msvc_coverage(
                 if verbose:
                     print(f"[VERBOSE] Successfully generated coverage for {test_name}")
             else:
-                print(f"Coverage failed for: {test_name} (exit code: {result.returncode})")
+                print(
+                    f"Coverage failed for: {test_name} (exit code: {result.returncode})"
+                )
                 if result.stderr:
                     print(f"  Error: {result.stderr}")
                 if verbose:
@@ -497,16 +528,20 @@ def generate_msvc_coverage(
 
     if output_format in ["html", "html-and-json"]:
         print("\nGenerating detailed line-by-line HTML reports from Cobertura XML...")
-        detailed_generated = _generate_detailed_html_reports(html_dir, raw_dir, str(source_folder))
+        detailed_generated = _generate_detailed_html_reports(
+            html_dir, raw_dir, str(source_folder)
+        )
         if not detailed_generated:
             print("Warning: Detailed HTML generation skipped or failed.")
     else:
         print("\nSkipping HTML generation (output format is json only)")
 
-    summary: Optional[dict] = None
+    summary: Optional[dict[str, Any]] = None
     if output_format in ["json", "html-and-json"]:
         print(f"\nGenerating {output_format} coverage report...")
-        summary = _generate_json_from_html(html_dir, coverage_dir, raw_dir, output_format)
+        summary = _generate_json_from_html(
+            html_dir, coverage_dir, raw_dir, output_format
+        )
     else:
         print("\nSkipping JSON generation (output format is html only)")
 

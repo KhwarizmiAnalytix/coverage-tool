@@ -5,7 +5,7 @@ directory level, enabling hierarchical navigation and folder-level summaries.
 """
 
 from pathlib import Path
-from typing import Dict, Set, Tuple, List, Optional
+from typing import Any, Dict, List, Optional, Set
 
 
 class DirectoryAggregator:
@@ -22,7 +22,9 @@ class DirectoryAggregator:
             source_root: Root directory for source files (for relative paths).
         """
         self.source_root = source_root
-        self.directory_stats = {}  # Maps directory paths to coverage stats
+        self.directory_stats: Dict[
+            str, Dict[str, Any]
+        ] = {}  # Maps directory paths to coverage stats
 
     def _normalize_path(self, path: str) -> str:
         """Normalize path to use forward slashes.
@@ -53,17 +55,18 @@ class DirectoryAggregator:
         file_norm = self._normalize_path(file_path)
         root_norm = self._normalize_path(self.source_root)
 
-        if not root_norm.endswith('/'):
-            root_norm += '/'
+        if not root_norm.endswith("/"):
+            root_norm += "/"
 
         if file_norm.lower().startswith(root_norm.lower()):
-            rel = file_norm[len(root_norm):]
+            rel = file_norm[len(root_norm) :]
             return Path(rel)
 
         raise ValueError(f"{file_path} not under {self.source_root}")
 
-    def aggregate(self, covered_lines: Dict[str, Set[int]],
-                  uncovered_lines: Dict[str, Set[int]]) -> Dict[str, Dict]:
+    def aggregate(
+        self, covered_lines: Dict[str, Set[int]], uncovered_lines: Dict[str, Set[int]]
+    ) -> Dict[str, Dict[str, Any]]:
         """Aggregate coverage metrics by directory.
 
         Args:
@@ -76,25 +79,29 @@ class DirectoryAggregator:
         self.directory_stats = {}
 
         # Process each file and aggregate by directory
-        for file_path in set(list(covered_lines.keys()) +
-                             list(uncovered_lines.keys())):
+        for file_path in set(list(covered_lines.keys()) + list(uncovered_lines.keys())):
             try:
                 rel_path = self._resolve_relative_path(file_path)
                 # Get all parent directories
                 parts = rel_path.parent.parts
                 for i in range(len(parts)):
-                    dir_path = '/'.join(parts[:i + 1])
+                    dir_path = "/".join(parts[: i + 1])
                     self._add_file_to_directory(
-                        dir_path, file_path, covered_lines, uncovered_lines)
+                        dir_path, file_path, covered_lines, uncovered_lines
+                    )
             except ValueError:
                 # Skip files that can't be resolved
                 pass
 
         return self.directory_stats
 
-    def _add_file_to_directory(self, dir_path: str, file_path: str,
-                               covered_lines: Dict[str, Set[int]],
-                               uncovered_lines: Dict[str, Set[int]]) -> None:
+    def _add_file_to_directory(
+        self,
+        dir_path: str,
+        file_path: str,
+        covered_lines: Dict[str, Set[int]],
+        uncovered_lines: Dict[str, Set[int]],
+    ) -> None:
         """Add file coverage to directory statistics.
 
         Args:
@@ -105,21 +112,21 @@ class DirectoryAggregator:
         """
         if dir_path not in self.directory_stats:
             self.directory_stats[dir_path] = {
-                'covered': 0,
-                'uncovered': 0,
-                'total': 0,
-                'files': []
+                "covered": 0,
+                "uncovered": 0,
+                "total": 0,
+                "files": [],
             }
 
         covered = len(covered_lines.get(file_path, set()))
         uncovered = len(uncovered_lines.get(file_path, set()))
 
-        self.directory_stats[dir_path]['covered'] += covered
-        self.directory_stats[dir_path]['uncovered'] += uncovered
-        self.directory_stats[dir_path]['total'] += covered + uncovered
-        self.directory_stats[dir_path]['files'].append(file_path)
+        self.directory_stats[dir_path]["covered"] += covered
+        self.directory_stats[dir_path]["uncovered"] += uncovered
+        self.directory_stats[dir_path]["total"] += covered + uncovered
+        self.directory_stats[dir_path]["files"].append(file_path)
 
-    def get_directory_coverage(self, dir_path: str) -> Optional[Dict]:
+    def get_directory_coverage(self, dir_path: str) -> Optional[Dict[str, Any]]:
         """Get coverage statistics for a specific directory.
 
         Args:
@@ -132,18 +139,18 @@ class DirectoryAggregator:
             return None
 
         stats = self.directory_stats[dir_path]
-        total = stats['total']
+        total = stats["total"]
         if total > 0:
-            coverage_percent = (stats['covered'] / total) * 100
+            coverage_percent = (stats["covered"] / total) * 100
         else:
             coverage_percent = 0.0
 
         return {
-            'covered': stats['covered'],
-            'uncovered': stats['uncovered'],
-            'total': total,
-            'coverage_percent': coverage_percent,
-            'file_count': len(stats['files'])
+            "covered": stats["covered"],
+            "uncovered": stats["uncovered"],
+            "total": total,
+            "coverage_percent": coverage_percent,
+            "file_count": len(stats["files"]),
         }
 
     def get_subdirectories(self, parent_dir: str = "") -> List[str]:
@@ -156,14 +163,14 @@ class DirectoryAggregator:
             List of subdirectory paths.
         """
         subdirs = set()
-        prefix = parent_dir + '/' if parent_dir else ''
+        prefix = parent_dir + "/" if parent_dir else ""
 
         for dir_path in self.directory_stats.keys():
             if dir_path.startswith(prefix):
                 # Get the next level directory
-                remainder = dir_path[len(prefix):]
-                if '/' in remainder:
-                    subdir = prefix + remainder.split('/')[0]
+                remainder = dir_path[len(prefix) :]
+                if "/" in remainder:
+                    subdir = prefix + remainder.split("/")[0]
                 else:
                     subdir = dir_path
 
@@ -185,17 +192,17 @@ class DirectoryAggregator:
             return []
 
         files = []
-        for file_path in self.directory_stats[dir_path]['files']:
+        for file_path in self.directory_stats[dir_path]["files"]:
             try:
                 rel_path = self._resolve_relative_path(file_path)
                 # Normalize parent path to use forward slashes
                 parent_path = self._normalize_path(str(rel_path.parent))
                 # Only include files directly in this directory
                 if parent_path == dir_path or (
-                    not dir_path and len(rel_path.parent.parts) == 0):
+                    not dir_path and len(rel_path.parent.parts) == 0
+                ):
                     files.append(file_path)
             except ValueError:
                 pass
 
         return files
-

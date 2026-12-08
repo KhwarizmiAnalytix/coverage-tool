@@ -9,8 +9,8 @@ import unittest
 from pathlib import Path
 
 from coverage_tool.coverage_formats import (
-    FileCoverage,
     build_summary_json,
+    FileCoverage,
     parse_cobertura,
     parse_lcov,
     to_line_dicts,
@@ -22,7 +22,7 @@ FIXTURES_DIR = Path(__file__).resolve().parent / "fixtures"
 class TestParseLcov(unittest.TestCase):
     """Tests for parse_lcov()."""
 
-    def test_multi_da_records_recompute_from_da_not_lf_lh(self):
+    def test_multi_da_records_recompute_from_da_not_lf_lh(self) -> None:
         """A line hit by multiple DA: records (e.g. template instantiations)
         counts as covered if any instantiation hit it, and totals are
         derived from DA: records rather than the file's own (here
@@ -41,21 +41,21 @@ class TestParseLcov(unittest.TestCase):
         self.assertEqual(coverage.function_total, 1)
         self.assertEqual(coverage.function_covered, 1)
 
-    def test_full_coverage_file(self):
+    def test_full_coverage_file(self) -> None:
         files = parse_lcov(FIXTURES_DIR / "full_coverage.lcov")
         coverage = files["/src/full.cpp"]
         self.assertEqual(coverage.line_total, 3)
         self.assertEqual(coverage.line_covered, 3)
         self.assertEqual(coverage.uncovered_lines, set())
 
-    def test_zero_coverage_file(self):
+    def test_zero_coverage_file(self) -> None:
         files = parse_lcov(FIXTURES_DIR / "zero_coverage.lcov")
         coverage = files["/src/zero.cpp"]
         self.assertEqual(coverage.line_total, 2)
         self.assertEqual(coverage.line_covered, 0)
         self.assertEqual(coverage.covered_lines, set())
 
-    def test_malformed_records_are_skipped_not_fatal(self):
+    def test_malformed_records_are_skipped_not_fatal(self) -> None:
         """Garbage DA:/FNF: records are skipped individually; a single
         corrupt line doesn't discard the rest of an otherwise valid file.
         """
@@ -69,7 +69,7 @@ class TestParseLcov(unittest.TestCase):
         # FNH:1 parsed fine.
         self.assertEqual(coverage.function_covered, 1)
 
-    def test_missing_file_raises(self):
+    def test_missing_file_raises(self) -> None:
         """A missing LCOV file is a real error, not silently swallowed."""
         with self.assertRaises(OSError):
             parse_lcov(FIXTURES_DIR / "does_not_exist.lcov")
@@ -78,7 +78,7 @@ class TestParseLcov(unittest.TestCase):
 class TestParseCobertura(unittest.TestCase):
     """Tests for parse_cobertura()."""
 
-    def test_parses_line_hits_per_file(self):
+    def test_parses_line_hits_per_file(self) -> None:
         files = parse_cobertura(FIXTURES_DIR / "sample_cobertura.xml")
         allocator = files["C:\\Project\\Library\\Memory\\allocator.cpp"]
 
@@ -87,7 +87,7 @@ class TestParseCobertura(unittest.TestCase):
         self.assertEqual(allocator.line_covered, 3)
         self.assertEqual(allocator.uncovered_lines, {2})
 
-    def test_malformed_line_entries_are_skipped(self):
+    def test_malformed_line_entries_are_skipped(self) -> None:
         """A <line> with a non-numeric number or hits attribute is skipped;
         the well-formed <line> in the same class is still parsed.
         """
@@ -96,7 +96,7 @@ class TestParseCobertura(unittest.TestCase):
 
         self.assertEqual(device.execution_counts, {1: 2})
 
-    def test_missing_file_returns_empty_mapping(self):
+    def test_missing_file_returns_empty_mapping(self) -> None:
         """Callers commonly probe several XML files and skip ones that
         don't exist yet — a missing file is not itself an error.
         """
@@ -107,16 +107,20 @@ class TestParseCobertura(unittest.TestCase):
 class TestBuildSummaryJson(unittest.TestCase):
     """Tests for build_summary_json()."""
 
-    def test_empty_input(self):
+    def test_empty_input(self) -> None:
         summary = build_summary_json({})
         self.assertEqual(summary["summary"]["line_coverage"]["total"], 0)
         self.assertEqual(summary["summary"]["line_coverage"]["percent"], 0.0)
         self.assertEqual(summary["files"], [])
 
-    def test_aggregates_across_files(self):
+    def test_aggregates_across_files(self) -> None:
         files = {
-            "a.cpp": FileCoverage(execution_counts={1: 1, 2: 0}, function_total=1, function_covered=1),
-            "b.cpp": FileCoverage(execution_counts={1: 0, 2: 0}, function_total=1, function_covered=0),
+            "a.cpp": FileCoverage(
+                execution_counts={1: 1, 2: 0}, function_total=1, function_covered=1
+            ),
+            "b.cpp": FileCoverage(
+                execution_counts={1: 0, 2: 0}, function_total=1, function_covered=0
+            ),
         }
         summary = build_summary_json(files, generator="test_generator")
 
@@ -128,12 +132,12 @@ class TestBuildSummaryJson(unittest.TestCase):
         self.assertEqual(summary["summary"]["function_coverage"]["covered"], 1)
         self.assertEqual(len(summary["files"]), 2)
 
-    def test_100_percent_coverage(self):
+    def test_100_percent_coverage(self) -> None:
         files = {"a.cpp": FileCoverage(execution_counts={1: 1, 2: 2})}
         summary = build_summary_json(files)
         self.assertEqual(summary["summary"]["line_coverage"]["percent"], 100.0)
 
-    def test_0_percent_coverage(self):
+    def test_0_percent_coverage(self) -> None:
         files = {"a.cpp": FileCoverage(execution_counts={1: 0, 2: 0})}
         summary = build_summary_json(files)
         self.assertEqual(summary["summary"]["line_coverage"]["percent"], 0.0)
@@ -142,7 +146,7 @@ class TestBuildSummaryJson(unittest.TestCase):
 class TestToLineDicts(unittest.TestCase):
     """Tests for to_line_dicts(), the adapter feeding HtmlGenerator."""
 
-    def test_adapts_canonical_model(self):
+    def test_adapts_canonical_model(self) -> None:
         files = {
             "a.cpp": FileCoverage(execution_counts={1: 1, 2: 0, 3: 4}),
         }

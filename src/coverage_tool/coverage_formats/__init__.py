@@ -10,7 +10,7 @@ of needing to be re-applied per compiler.
 
 from .cobertura import parse_cobertura
 from .lcov import parse_lcov
-from .model import FileCoverage, build_summary_json, to_line_dicts
+from .model import build_summary_json, FileCoverage, to_line_dicts
 
 __all__ = [
     "FileCoverage",

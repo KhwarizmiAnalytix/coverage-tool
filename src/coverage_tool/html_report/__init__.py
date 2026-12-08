@@ -8,4 +8,3 @@ from .html_generator import HtmlGenerator
 from .json_html_generator import JsonHtmlGenerator
 
 __all__ = ["HtmlGenerator", "JsonHtmlGenerator"]
-

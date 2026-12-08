@@ -11,11 +11,12 @@ Usage:
 import argparse
 import sys
 from pathlib import Path
+from typing import Optional
 
 from .json_html_generator import JsonHtmlGenerator
 
 
-def main(argv=None):
+def main(argv: Optional[list[str]] = None) -> int:
     """Main entry point for the HTML generator CLI.
 
     Args:
@@ -30,22 +31,16 @@ def main(argv=None):
     )
 
     parser.add_argument(
-        "--json",
-        required=True,
-        help="Path to the JSON coverage report file"
+        "--json", required=True, help="Path to the JSON coverage report file"
     )
 
     parser.add_argument(
         "--output",
         default="html_report",
-        help="Output directory for HTML reports (default: html_report)"
+        help="Output directory for HTML reports (default: html_report)",
     )
 
-    parser.add_argument(
-        "--verbose",
-        action="store_true",
-        help="Print verbose output"
-    )
+    parser.add_argument("--verbose", action="store_true", help="Print verbose output")
 
     args = parser.parse_args(argv)
 
@@ -77,7 +72,7 @@ def main(argv=None):
         index_file = generator.generate_from_json(json_file)
 
         if args.verbose:
-            print(f"HTML report generated successfully")
+            print("HTML report generated successfully")
             print(f"Index file: {index_file}")
 
         print(f"✓ HTML report generated at: {index_file}")
@@ -93,10 +88,10 @@ def main(argv=None):
         print(f"Error: Failed to generate HTML report: {e}", file=sys.stderr)
         if args.verbose:
             import traceback
+
             traceback.print_exc()
         return 1
 
 
 if __name__ == "__main__":
     sys.exit(main())
-

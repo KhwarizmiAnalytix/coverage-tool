@@ -15,6 +15,10 @@ coverage_report_dir = "coverage_report"
 # Optional: name the modules instead of scanning filter/.
 # modules = ["logger", "util", "common"]
 
+[coverage.gcc]
+# Ignore GCC/gtest end-line inconsistencies and unmatched lcov exclude patterns.
+lcov_ignore_errors = ["mismatch", "negative", "gcov", "inconsistent", "unused"]
+
 [coverage.exclude]
 patterns = [
     "*ThirdParty*",

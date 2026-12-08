@@ -1,35 +1,36 @@
-#!/usr/bin/env python3
 """Code coverage generation tool.
 
 Supports multiple compilers (Clang, GCC, MSVC) with automatic detection.
 Generates HTML reports and JSON summaries for code coverage analysis.
 """
 
-import sys
-import subprocess
 import argparse
+import subprocess
+import sys
 from pathlib import Path
-from typing import Optional, Union
+from typing import Any, Optional, Union
 
-# Import compiler-specific modules
-from .gcc_coverage import generate_lcov_coverage as gcc_generate_coverage
 from .clang_coverage import generate_llvm_coverage as clang_generate_coverage
-from .msvc_coverage import generate_msvc_coverage as msvc_generate_coverage
 
 # Import common utilities
 from .common import (
-    load_config,
-    get_project_root,
-    discover_modules,
-    resolve_build_dir,
     detect_compiler,
+    discover_modules,
+    get_project_root,
+    load_config,
     merge_exclude_patterns,
     parse_exclude_patterns_string,
+    resolve_build_dir,
 )
 
+# Import compiler-specific modules
+from .gcc_coverage import generate_lcov_coverage as gcc_generate_coverage
+from .msvc_coverage import generate_msvc_coverage as msvc_generate_coverage
 
 
-def _check_min_coverage(coverage_summary: Optional[dict], min_coverage: Optional[float]) -> None:
+def _check_min_coverage(
+    coverage_summary: Optional[dict[str, Any]], min_coverage: Optional[float]
+) -> None:
     """Enforce a minimum line-coverage threshold, if one was requested.
 
     Args:
@@ -52,7 +53,9 @@ def _check_min_coverage(coverage_summary: Optional[dict], min_coverage: Optional
             "generated (requires --output=json or html-and-json)"
         )
 
-    percent = coverage_summary.get("summary", {}).get("line_coverage", {}).get("percent", 0.0)
+    percent = (
+        coverage_summary.get("summary", {}).get("line_coverage", {}).get("percent", 0.0)
+    )
     if percent < min_coverage:
         raise RuntimeError(
             f"Line coverage {percent:.2f}% is below the required minimum of "
@@ -159,33 +162,44 @@ def get_coverage(
             raise ValueError(f"No modules found in {source_path}")
 
         # Merge exclude patterns (user patterns override defaults)
-        merged_patterns = merge_exclude_patterns(exclude_patterns, include_defaults=True)
+        merged_patterns = merge_exclude_patterns(
+            exclude_patterns, include_defaults=True
+        )
 
         # Run coverage based on compiler
-        coverage_summary: Optional[dict] = None
+        coverage_summary: Optional[dict[str, Any]] = None
         if compiler == "msvc":
             print("Generating MSVC coverage...")
             coverage_summary = msvc_generate_coverage(
-                build_path, modules, source_path,
+                build_path,
+                modules,
+                source_path,
                 exclude_patterns=merged_patterns,
                 verbose=verbose,
-                output_format=output_format)
+                output_format=output_format,
+            )
         elif compiler == "clang":
             print("Generating Clang coverage...")
             coverage_summary = clang_generate_coverage(
-                build_path, modules, source_path,
+                build_path,
+                modules,
+                source_path,
                 exclude_patterns=merged_patterns,
                 verbose=verbose,
-                output_format=output_format)
+                output_format=output_format,
+            )
         elif compiler == "gcc":
             print("Generating GCC coverage...")
             # source_root lets the HTML report keep the source directory
             # tree; without it every file is listed flat in index.html.
             coverage_summary = gcc_generate_coverage(
-                build_path, modules, verbose=verbose,
+                build_path,
+                modules,
+                verbose=verbose,
                 exclude_patterns=merged_patterns,
                 output_format=output_format,
-                source_root=str(source_path))
+                source_root=str(source_path),
+            )
 
         _check_min_coverage(coverage_summary, min_coverage)
 
@@ -195,8 +209,7 @@ def get_coverage(
         print(f"Coverage generation failed: {e}", file=sys.stderr)
         return 1
     except Exception as e:
-        print(f"Unexpected error during coverage generation: {e}",
-              file=sys.stderr)
+        print(f"Unexpected error during coverage generation: {e}", file=sys.stderr)
         return 1
 
 
@@ -206,7 +219,8 @@ def print_help() -> None:
     Code Coverage Generator
 
     Usage:
-        python run_coverage.py --build=<build_directory> [--filter=<folder>] [--output=<format>] [--exclude-patterns=<patterns>] [--verbose]
+        python run_coverage.py --build=<build_directory> [--filter=<folder>]
+            [--output=<format>] [--exclude-patterns=<patterns>] [--verbose]
 
     Arguments:
         --build=PATH        Build directory (required). Can be absolute or relative to:
@@ -225,8 +239,10 @@ def print_help() -> None:
 
         --exclude-patterns=PATTERNS
                             Comma-separated patterns to exclude from coverage analysis.
-                            Examples: "Test,Benchmark,third_party" or "*Generated*,*Serialization*"
-                            Default patterns (ThirdParty, Testing, /usr/*) are always applied.
+                            Examples: "Test,Benchmark,third_party"
+                            or "*Generated*,*Serialization*"
+                            Default patterns (ThirdParty, Testing, /usr/*)
+                            are always applied.
                             User patterns are merged with defaults.
 
         --verbose           Print additional debug information
@@ -266,36 +282,50 @@ def print_help() -> None:
         python run_coverage.py --build=build --filter=Src --output=html --verbose
     """)
 
+
 def main() -> None:
-    """Main entry point for command-line usage."""
+    """Parse the command line and run the matching coverage backend."""
     parser = argparse.ArgumentParser(
-        description="Code Coverage Generator",
-        add_help=False
+        description="Code Coverage Generator", add_help=False
     )
 
     parser.add_argument("--build", required=True, help="Build directory path")
-    parser.add_argument("--compiler",
-                        choices=["gcc", "clang", "msvc", "auto"],
-                        default=None,
-                        help="Compiler to use. Overrides auto-detection. "
-                             "Use 'msvc' for Visual Studio .sln builds without CMake.")
-    parser.add_argument("--config", default=None,
-                        help="Path to coverage.toml config file (auto-detected if omitted)")
-    parser.add_argument("--filter", default=None,
-                        help="Filter folder name (default: Library)")
-    parser.add_argument("--output", "-o",
-                        choices=["json", "html", "html-and-json"],
-                        default=None,
-                        help="Output format: json, html, or html-and-json (default from config)")
-    parser.add_argument("--exclude-patterns", default="",
-                        help="Comma-separated patterns to exclude from coverage analysis")
-    parser.add_argument("--min-coverage", type=float, default=None,
-                        help="Minimum required line coverage percent; exits non-zero if not "
-                             "met. Requires --output=json or html-and-json (default from config).")
-    parser.add_argument("--verbose", action="store_true",
-                        help="Enable verbose output")
-    parser.add_argument("-h", "--help", action="store_true",
-                        help="Show help message")
+    parser.add_argument(
+        "--compiler",
+        choices=["gcc", "clang", "msvc", "auto"],
+        default=None,
+        help="Compiler to use. Overrides auto-detection. "
+        "Use 'msvc' for Visual Studio .sln builds without CMake.",
+    )
+    parser.add_argument(
+        "--config",
+        default=None,
+        help="Path to coverage.toml config file (auto-detected if omitted)",
+    )
+    parser.add_argument(
+        "--filter", default=None, help="Filter folder name (default: Library)"
+    )
+    parser.add_argument(
+        "--output",
+        "-o",
+        choices=["json", "html", "html-and-json"],
+        default=None,
+        help="Output format: json, html, or html-and-json (default from config)",
+    )
+    parser.add_argument(
+        "--exclude-patterns",
+        default="",
+        help="Comma-separated patterns to exclude from coverage analysis",
+    )
+    parser.add_argument(
+        "--min-coverage",
+        type=float,
+        default=None,
+        help="Minimum required line coverage percent; exits non-zero if not "
+        "met. Requires --output=json or html-and-json (default from config).",
+    )
+    parser.add_argument("--verbose", action="store_true", help="Enable verbose output")
+    parser.add_argument("-h", "--help", action="store_true", help="Show help message")
 
     args = parser.parse_args()
 
@@ -345,35 +375,48 @@ def main() -> None:
         merged_patterns = merge_exclude_patterns(user_patterns, include_defaults=True)
 
         output_format = args.output if args.output is not None else cfg["output_format"]
-        min_coverage = args.min_coverage if args.min_coverage is not None else cfg.get("min_coverage")
+        min_coverage = (
+            args.min_coverage
+            if args.min_coverage is not None
+            else cfg.get("min_coverage")
+        )
 
         if args.verbose and user_patterns:
             print(f"User exclude patterns: {user_patterns}")
             print(f"Merged exclude patterns: {merged_patterns}")
 
         # Choose coverage tool based on compiler
-        coverage_summary: Optional[dict] = None
+        coverage_summary: Optional[dict[str, Any]] = None
         if compiler == "msvc":
             print("Using opencppcoverage tool...")
             coverage_summary = msvc_generate_coverage(
-                build_dir, modules, source_dir,
+                build_dir,
+                modules,
+                source_dir,
                 exclude_patterns=merged_patterns,
                 verbose=args.verbose,
-                output_format=output_format)
+                output_format=output_format,
+            )
         elif compiler == "clang":
             print("Using LLVM coverage tools...")
             coverage_summary = clang_generate_coverage(
-                build_dir, modules, source_dir,
+                build_dir,
+                modules,
+                source_dir,
                 exclude_patterns=merged_patterns,
                 verbose=args.verbose,
-                output_format=output_format)
+                output_format=output_format,
+            )
         elif compiler == "gcc":
             print("Using lcov coverage tool...")
             coverage_summary = gcc_generate_coverage(
-                build_dir, modules, verbose=args.verbose,
+                build_dir,
+                modules,
+                verbose=args.verbose,
                 exclude_patterns=merged_patterns,
                 output_format=output_format,
-                source_root=str(source_dir))
+                source_root=str(source_dir),
+            )
         else:
             raise RuntimeError(f"Unsupported compiler: {compiler}")
 
@@ -391,6 +434,7 @@ def main() -> None:
     except RuntimeError as e:
         print(f"Error: {e}", file=sys.stderr)
         sys.exit(1)
+
 
 if __name__ == "__main__":
     main()

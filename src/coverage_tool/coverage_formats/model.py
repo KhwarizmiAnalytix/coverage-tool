@@ -7,6 +7,7 @@ covered/uncovered counts and percentages.
 """
 
 from dataclasses import dataclass, field
+from typing import Any
 
 
 @dataclass
@@ -39,7 +40,7 @@ class FileCoverage:
         return len(self.covered_lines)
 
 
-def _metric(total: int, covered: int) -> dict:
+def _metric(total: int, covered: int) -> dict[str, Any]:
     """Build one of the total/covered/uncovered/percent metric blocks."""
     covered = min(covered, total)
     uncovered = total - covered
@@ -54,7 +55,7 @@ def _metric(total: int, covered: int) -> dict:
 
 def build_summary_json(
     files: dict[str, FileCoverage], generator: str = "coverage_tool"
-) -> dict:
+) -> dict[str, Any]:
     """Build the standard coverage_summary.json structure from parsed files.
 
     Args:
@@ -66,7 +67,7 @@ def build_summary_json(
         (metadata / summary / files), with region_coverage left at zero
         since no backend currently computes region-level data.
     """
-    summary = {
+    summary: dict[str, Any] = {
         "metadata": {
             "format_version": "2.0",
             "generator": generator,
@@ -103,7 +104,9 @@ def build_summary_json(
         total_func_covered += func_covered
 
     summary["summary"]["line_coverage"] = _metric(total_line_total, total_line_covered)
-    summary["summary"]["function_coverage"] = _metric(total_func_total, total_func_covered)
+    summary["summary"]["function_coverage"] = _metric(
+        total_func_total, total_func_covered
+    )
 
     return summary
 

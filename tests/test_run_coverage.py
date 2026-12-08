@@ -20,7 +20,7 @@ class TestGccReceivesSourceRoot(unittest.TestCase):
     and lists every file flat in index.html.
     """
 
-    def setUp(self):
+    def setUp(self) -> None:
         self.temp_dir = tempfile.TemporaryDirectory()
         root = Path(self.temp_dir.name)
         self.build = root / "build"
@@ -28,12 +28,14 @@ class TestGccReceivesSourceRoot(unittest.TestCase):
         self.build.mkdir()
         self.source.mkdir()
 
-    def tearDown(self):
+    def tearDown(self) -> None:
         self.temp_dir.cleanup()
 
     def _run(self, compiler: str, backend: str) -> mock.MagicMock:
-        with mock.patch.object(run_coverage, backend, return_value=None) as gen, \
-                mock.patch.object(run_coverage, "discover_modules", return_value=["m"]):
+        with (
+            mock.patch.object(run_coverage, backend, return_value=None) as gen,
+            mock.patch.object(run_coverage, "discover_modules", return_value=["m"]),
+        ):
             rc = run_coverage.get_coverage(
                 compiler=compiler,
                 build_folder=self.build,
@@ -43,12 +45,13 @@ class TestGccReceivesSourceRoot(unittest.TestCase):
         gen.assert_called_once()
         return gen
 
-    def test_gcc_gets_resolved_source_root(self):
+    def test_gcc_gets_resolved_source_root(self) -> None:
         gen = self._run("gcc", "gcc_generate_coverage")
-        self.assertEqual(gen.call_args.kwargs.get("source_root"),
-                         str(self.source.resolve()))
+        self.assertEqual(
+            gen.call_args.kwargs.get("source_root"), str(self.source.resolve())
+        )
 
-    def test_clang_gets_same_source_root(self):
+    def test_clang_gets_same_source_root(self) -> None:
         gen = self._run("clang", "clang_generate_coverage")
         self.assertEqual(Path(gen.call_args.args[2]), self.source.resolve())
 
@@ -60,10 +63,16 @@ class TestGccReceivesSourceRoot(unittest.TestCase):
             ),
             mock.patch.object(run_coverage, "discover_modules", return_value=["m"]),
             mock.patch.object(run_coverage, "gcc_generate_coverage") as generate,
-            mock.patch.object(sys, "argv", [
-                "coverage-tool", f"--build={self.build}",
-                "--compiler=gcc", "--filter=.",
-            ]),
+            mock.patch.object(
+                sys,
+                "argv",
+                [
+                    "coverage-tool",
+                    f"--build={self.build}",
+                    "--compiler=gcc",
+                    "--filter=.",
+                ],
+            ),
         ):
             run_coverage.main()
         self.assertEqual(generate.call_args.kwargs["source_root"], str(self.source))
@@ -72,7 +81,7 @@ class TestGccReceivesSourceRoot(unittest.TestCase):
 class TestHierarchicalReport(unittest.TestCase):
     """With a source root the report keeps the directory tree."""
 
-    def test_directory_pages_and_nested_file_pages(self):
+    def test_directory_pages_and_nested_file_pages(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp) / "repo"
             out = Path(tmp) / "html"
@@ -85,7 +94,8 @@ class TestHierarchicalReport(unittest.TestCase):
             uncovered = {a: {3}, b: set()}
 
             HtmlGenerator(out, str(root), preserve_hierarchy=True).generate_report(
-                covered, uncovered)
+                covered, uncovered
+            )
 
             self.assertTrue((out / "include" / "core" / "a.h.html").exists())
             self.assertTrue((out / "src" / "b.cpp.html").exists())
@@ -93,12 +103,13 @@ class TestHierarchicalReport(unittest.TestCase):
             self.assertIn('href="include/core/a.h.html"', index)
             self.assertNotIn('href="a.h.html"', index)
 
-    def test_without_source_root_report_is_flat(self):
+    def test_without_source_root_report_is_flat(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             out = Path(tmp) / "html"
             a = str(Path(tmp) / "repo" / "include" / "core" / "a.h")
             HtmlGenerator(out, "", preserve_hierarchy=True).generate_report(
-                {a: {1}}, {a: set()})
+                {a: {1}}, {a: set()}
+            )
             index = (out / "index.html").read_text(encoding="utf-8")
             self.assertIn('href="a.h.html"', index)
 

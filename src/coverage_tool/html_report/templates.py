@@ -7,14 +7,18 @@ all HTML generation modules to eliminate duplication and ensure consistency.
 # CSS styles used in all HTML reports
 COMMON_CSS = """
 body { font-family: Arial, sans-serif; margin: 20px; background-color: #f5f5f5; }
-.container { max-width: 1200px; margin: 0 auto; background-color: white; padding: 20px; border-radius: 8px; box-shadow: 0 2px 4px rgba(0,0,0,0.1); }
+.container { max-width: 1200px; margin: 0 auto; background-color: white;
+    padding: 20px; border-radius: 8px; box-shadow: 0 2px 4px rgba(0,0,0,0.1); }
 h1 { color: #333; border-bottom: 3px solid #007bff; padding-bottom: 10px; }
 h2 { color: #555; margin-top: 30px; }
-.summary { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 15px; margin: 20px 0; }
-.metric { background-color: #f8f9fa; padding: 15px; border-radius: 5px; border-left: 4px solid #007bff; }
+.summary { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+    gap: 15px; margin: 20px 0; }
+.metric { background-color: #f8f9fa; padding: 15px; border-radius: 5px;
+    border-left: 4px solid #007bff; }
 .metric-label { font-size: 12px; color: #666; text-transform: uppercase; }
 .metric-value { font-size: 24px; font-weight: bold; color: #333; }
-.coverage-bar { width: 100%; height: 20px; background-color: #e9ecef; border-radius: 3px; overflow: hidden; margin-top: 5px; }
+.coverage-bar { width: 100%; height: 20px; background-color: #e9ecef;
+    border-radius: 3px; overflow: hidden; margin-top: 5px; }
 .coverage-fill { height: 100%; background-color: #28a745; }
 table { width: 100%; border-collapse: collapse; margin-top: 20px; }
 th { background-color: #007bff; color: white; padding: 12px; text-align: left; }
@@ -22,7 +26,8 @@ td { padding: 10px; border-bottom: 1px solid #ddd; }
 tr:hover { background-color: #f5f5f5; }
 a { color: #007bff; text-decoration: none; }
 a:hover { text-decoration: underline; }
-.metadata { font-size: 12px; color: #999; margin-top: 20px; padding-top: 20px; border-top: 1px solid #ddd; }
+.metadata { font-size: 12px; color: #999; margin-top: 20px; padding-top: 20px;
+    border-top: 1px solid #ddd; }
 """
 
 # CSS styles for file detail pages
@@ -32,8 +37,10 @@ body { font-family: 'Courier New', monospace; margin: 0; background-color: #f5f5
 .header { background-color: #007bff; color: white; padding: 20px; }
 .header h1 { margin: 0; font-size: 24px; color: white; border: none; padding: 0; }
 .header p { margin: 5px 0 0 0; font-size: 14px; }
-.stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; padding: 20px; background-color: #f8f9fa; }
-.stat { padding: 10px; background-color: white; border-radius: 5px; border-left: 4px solid #007bff; }
+.stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px;
+    padding: 20px; background-color: #f8f9fa; }
+.stat { padding: 10px; background-color: white; border-radius: 5px;
+    border-left: 4px solid #007bff; }
 .stat-label { font-size: 12px; color: #666; }
 .stat-value { font-size: 18px; font-weight: bold; }
 .code { padding: 20px; }
@@ -41,22 +48,29 @@ body { font-family: 'Courier New', monospace; margin: 0; background-color: #f5f5
 .line.covered-line { background-color: #f0f8f5; }
 .line.uncovered-line { background-color: #fef5f5; }
 .line:hover { opacity: 0.9; }
-.line-number { width: 50px; text-align: right; padding-right: 10px; color: #999; background-color: #f5f5f5; user-select: none; }
-.coverage-status { width: 30px; text-align: center; padding: 0 10px; font-weight: bold; user-select: none; font-size: 16px; }
+.line-number { width: 50px; text-align: right; padding-right: 10px; color: #999;
+    background-color: #f5f5f5; user-select: none; }
+.coverage-status { width: 30px; text-align: center; padding: 0 10px;
+    font-weight: bold; user-select: none; font-size: 16px; }
 .covered { background-color: #28a745; color: white; border-radius: 3px; }
 .uncovered { background-color: #dc3545; color: white; border-radius: 3px; }
 .neutral { background-color: #6c757d; color: white; border-radius: 3px; }
-.line-content { flex: 1; padding: 0 10px; white-space: pre-wrap; word-wrap: break-word; }
+.line-content { flex: 1; padding: 0 10px; white-space: pre-wrap;
+    word-wrap: break-word; }
 .back-link { padding: 20px; }
 .back-link a { color: #007bff; text-decoration: none; }
 .back-link a:hover { text-decoration: underline; }
 """
 
 
-def get_index_html_template(coverage_percent: float, total_covered: int,
-                            total_uncovered: int, total_lines: int,
-                            files_table_rows: str,
-                            dirs_table_rows: str = "") -> str:
+def get_index_html_template(
+    coverage_percent: float,
+    total_covered: int,
+    total_uncovered: int,
+    total_lines: int,
+    files_table_rows: str,
+    dirs_table_rows: str = "",
+) -> str:
     """Generate HTML content for the index/summary page.
 
     Args:
@@ -104,7 +118,8 @@ def get_index_html_template(coverage_percent: float, total_covered: int,
                 <div class="metric-label">Overall Coverage</div>
                 <div class="metric-value">{coverage_percent:.1f}%</div>
                 <div class="coverage-bar">
-                    <div class="coverage-fill" style="width: {coverage_percent}%;"></div>
+                    <div class="coverage-fill"
+                        style="width: {coverage_percent}%;"></div>
                 </div>
             </div>
             <div class="metric">
@@ -137,10 +152,15 @@ def get_index_html_template(coverage_percent: float, total_covered: int,
 """
 
 
-def get_file_html_template(file_path: str, coverage_percent: float,
-                          covered_count: int, uncovered_count: int,
-                          total_lines: int, lines_html: str,
-                          back_link: str = "index.html") -> str:
+def get_file_html_template(
+    file_path: str,
+    coverage_percent: float,
+    covered_count: int,
+    uncovered_count: int,
+    total_lines: int,
+    lines_html: str,
+    back_link: str = "index.html",
+) -> str:
     """Generate HTML content for a file detail page.
 
     Args:
@@ -202,12 +222,28 @@ def get_file_html_template(file_path: str, coverage_percent: float,
 """
 
 
-def get_directory_html_template(dir_path: str, coverage_percent: float,
-                               covered_count: int, uncovered_count: int,
-                               total_lines: int, breadcrumb_html: str,
-                               subdirs_table_rows: str,
-                               files_table_rows: str,
-                               back_link: str = "index.html") -> str:
+def _table_section(title: str, column: str, rows: str) -> str:
+    """Return a titled coverage table, or nothing when it has no rows."""
+    if not rows:
+        return ""
+    headings = (column, "Coverage", "Covered", "Uncovered", "Total")
+    header = "".join(f"<th>{heading}</th>" for heading in headings)
+    return (
+        f'<h2 class="section-title">{title}</h2><table><tr>{header}</tr>{rows}</table>'
+    )
+
+
+def get_directory_html_template(
+    dir_path: str,
+    coverage_percent: float,
+    covered_count: int,
+    uncovered_count: int,
+    total_lines: int,
+    breadcrumb_html: str,
+    subdirs_table_rows: str,
+    files_table_rows: str,
+    back_link: str = "index.html",
+) -> str:
     """Generate HTML content for a directory summary page.
 
     Args:
@@ -235,7 +271,8 @@ def get_directory_html_template(dir_path: str, coverage_percent: float,
         .breadcrumb a {{ color: #007bff; text-decoration: none; margin: 0 5px; }}
         .breadcrumb a:hover {{ text-decoration: underline; }}
         .breadcrumb span {{ margin: 0 5px; color: #666; }}
-        .section-title {{ margin-top: 30px; margin-bottom: 15px; font-size: 18px; font-weight: bold; color: #333; }}
+        .section-title {{ margin-top: 30px; margin-bottom: 15px; font-size: 18px;
+            font-weight: bold; color: #333; }}
     </style>
 </head>
 <body>
@@ -251,7 +288,8 @@ def get_directory_html_template(dir_path: str, coverage_percent: float,
                 <div class="metric-label">Coverage</div>
                 <div class="metric-value">{coverage_percent:.1f}%</div>
                 <div class="coverage-bar">
-                    <div class="coverage-fill" style="width: {coverage_percent}%;"></div>
+                    <div class="coverage-fill"
+                        style="width: {coverage_percent}%;"></div>
                 </div>
             </div>
             <div class="metric">
@@ -268,9 +306,9 @@ def get_directory_html_template(dir_path: str, coverage_percent: float,
             </div>
         </div>
 
-        {f'<h2 class="section-title">Subdirectories</h2><table><tr><th>Directory</th><th>Coverage</th><th>Covered</th><th>Uncovered</th><th>Total</th></tr>{subdirs_table_rows}</table>' if subdirs_table_rows else ''}
+        {_table_section("Subdirectories", "Directory", subdirs_table_rows)}
 
-        {f'<h2 class="section-title">Files</h2><table><tr><th>File</th><th>Coverage</th><th>Covered</th><th>Uncovered</th><th>Total</th></tr>{files_table_rows}</table>' if files_table_rows else ''}
+        {_table_section("Files", "File", files_table_rows)}
 
         <div class="back-link">
             <a href="{back_link}">← Back</a>
@@ -281,9 +319,14 @@ def get_directory_html_template(dir_path: str, coverage_percent: float,
 """
 
 
-def get_line_html(line_num: int, status_class: str, status_text: str,
-                  line_content: str, hit_count: int = 0,
-                  line_class: str = "") -> str:
+def get_line_html(
+    line_num: int,
+    status_class: str,
+    status_text: str,
+    line_content: str,
+    hit_count: int = 0,
+    line_class: str = "",
+) -> str:
     """Generate HTML for a single code line.
 
     Args:
@@ -301,8 +344,8 @@ def get_line_html(line_num: int, status_class: str, status_text: str,
     line_class_attr = f' class="line {line_class}"' if line_class else ' class="line"'
     return f"""            <div{line_class_attr}>
                 <div class="line-number">{line_num}</div>
-                <div class="coverage-status {status_class}">{status_text}{hit_text}</div>
+                <div
+                    class="coverage-status {status_class}">{status_text}{hit_text}</div>
                 <div class="line-content">{line_content}</div>
             </div>
 """
-

@@ -1,27 +1,33 @@
-#!/usr/bin/env python3
 """Common utilities for code coverage generation.
 
 Provides shared functions used across multiple coverage modules to eliminate
 code duplication and improve maintainability.
 """
 
+import importlib
 import json
+import logging
 import os
-import shutil
-import subprocess
 import platform
 import re
+import shutil
+import subprocess
 from pathlib import Path
-from typing import Optional, Union
-import logging
+from types import ModuleType
+from typing import Any, Optional, Union
 
-try:
-    import tomllib
-except ImportError:
-    try:
-        import tomli as tomllib  # type: ignore[no-redef]
-    except ImportError:
-        tomllib = None  # type: ignore[assignment]
+
+def _load_tomllib() -> Optional[ModuleType]:
+    """Return the standard TOML parser, its backport, or None."""
+    for module_name in ("tomllib", "tomli"):
+        try:
+            return importlib.import_module(module_name)
+        except ImportError:
+            continue
+    return None
+
+
+tomllib = _load_tomllib()
 
 logger = logging.getLogger(__name__)
 
@@ -62,44 +68,35 @@ def resolve_multi_config_artifact(path: Path) -> Optional[Path]:
 # CONFIGURATION - Centralized hardcoded values
 # ============================================================================
 
-CONFIG = {
+CONFIG: dict[str, Any] = {
     # Default filter folder (subfolder within source containing modules)
     "filter": "Library",
-
     # Default source folder
     "source_folder": "Library",
-
     # Default output format
     "output_format": "html-and-json",
-
     # Name of the coverage output directory (relative to build_dir)
     "coverage_report_dir": "coverage_report",
-
     # Minimum required line-coverage percent. None (or absent) disables the
     # gate entirely; a run below this threshold exits non-zero.
     "min_coverage": None,
-
     # File patterns to exclude from coverage reports
     "exclude_patterns": [
         "*ThirdParty*",
         "*Testing*",
         "/usr/*",
     ],
-
     # Regex patterns for LLVM to ignore
     "llvm_ignore_regex": [
         ".*Testing[/\\\\].*",
         ".*Serialization[/\\\\].*",
         ".*ThirdParty[/\\\\].*",
     ],
-
     # Markers to detect project root. Walk starts at cwd (the consumer),
     # never at this file — a pip install lives in site-packages.
     "project_markers": [".git", ".gitignore", "CMakeLists.txt", "coverage.toml"],
-
     # Optional explicit module list. Empty = scan filter/ and skip junk dirs.
     "modules": [],
-
     # Search directories for test executables (relative to build_dir)
     # Order matters: searched in this order to find tests
     "test_search_dirs": [
@@ -109,32 +106,23 @@ CONFIG = {
         "lib",
         "tests",
     ],
-
     # Test executable name patterns
     "test_patterns": ["*Test*", "*test*", "*CxxTests*"],
-
     # Name template for a module's test executable ({module} replaced at runtime)
     "test_exe_pattern": "{module}CxxTests",
-
     # Name template for a module's .profraw file (Clang only)
     "profraw_pattern": "{module}CxxTests.profraw",
-
     # Relative-path template for the test working directory (Clang only)
     # {filter} and {module} are replaced at runtime
     "test_dir_template": "{filter}/{module}/Testing/Cxx",
-
     # lcov --ignore-errors values (GCC only)
     "lcov_ignore_errors": ["mismatch", "negative", "gcov"],
-
     # Seconds to wait for the test-executable verification run (MSVC only)
     "msvc_verify_timeout": 30,
-
     # Seconds to wait for each OpenCppCoverage run (MSVC only)
     "msvc_coverage_timeout": 120,
-
     # Explicit path to OpenCppCoverage.exe; empty = auto-detect (MSVC only)
     "opencppcoverage_path": "",
-
     # Force a specific compiler instead of auto-detecting.
     # Accepted values: "gcc" | "clang" | "msvc" | "" (empty = auto-detect)
     "compiler": "",
@@ -148,17 +136,24 @@ CONFIG = {
 # CONFIG FILE LOADER
 # ============================================================================
 
-_config_cache: Optional[dict] = None
+_config_cache: Optional[dict[str, Any]] = None
 
 
-def _flatten_toml_config(toml_data: dict) -> dict:
+def _flatten_toml_config(toml_data: dict[str, Any]) -> dict[str, Any]:
     """Flatten a nested coverage.toml dict to the flat CONFIG key format."""
     cov = toml_data.get("coverage", {})
-    result: dict = {}
+    result: dict[str, Any] = {}
 
     # [coverage]
-    for key in ("filter", "source_folder", "output_format", "coverage_report_dir", "compiler",
-                "min_coverage", "modules"):
+    for key in (
+        "filter",
+        "source_folder",
+        "output_format",
+        "coverage_report_dir",
+        "compiler",
+        "min_coverage",
+        "modules",
+    ):
         if key in cov:
             result[key] = cov[key]
 
@@ -206,7 +201,9 @@ def _flatten_toml_config(toml_data: dict) -> dict:
     return result
 
 
-def load_config(config_path=None) -> dict:
+def load_config(
+    config_path: Optional[Union[str, Path]] = None,
+) -> dict[str, Any]:
     """Load configuration from coverage.toml merged with built-in defaults.
 
     Searches for coverage.toml in the script directory then the project root.
@@ -225,8 +222,10 @@ def load_config(config_path=None) -> dict:
         return _config_cache
 
     if tomllib is None:
-        logger.debug("No TOML parser available (needs Python 3.11+ or tomli); "
-                     "using built-in defaults")
+        logger.debug(
+            "No TOML parser available (needs Python 3.11+ or tomli); "
+            "using built-in defaults"
+        )
         return CONFIG
 
     # Locate the config file
@@ -262,11 +261,13 @@ def load_config(config_path=None) -> dict:
             _config_cache = merged
         return merged
     except Exception as e:
-        logger.warning("Failed to load %s: %s; using built-in defaults", resolved_path, e)
+        logger.warning(
+            "Failed to load %s: %s; using built-in defaults", resolved_path, e
+        )
         return CONFIG
 
 
-def get_config() -> dict:
+def get_config() -> dict[str, Any]:
     """Return the active configuration (auto-detected and cached).
 
     Equivalent to load_config() with no arguments. Use load_config(path) to
@@ -281,8 +282,7 @@ def get_config() -> dict:
 
 
 def merge_exclude_patterns(
-    user_patterns: Optional[list[str]] = None,
-    include_defaults: bool = True
+    user_patterns: Optional[list[str]] = None, include_defaults: bool = True
 ) -> list[str]:
     """Merge user-provided exclusion patterns with default patterns.
 
@@ -299,7 +299,8 @@ def merge_exclude_patterns(
 
     Example:
         >>> patterns = merge_exclude_patterns(["*Generated*", "*Benchmark*"])
-        >>> # Returns: ["*ThirdParty*", "*Testing*", "/usr/*", "*Generated*", "*Benchmark*"]
+        >>> # Returns: ["*ThirdParty*", "*Testing*", "/usr/*",
+        >>> #           "*Generated*", "*Benchmark*"]
     """
     merged = []
     seen = set()
@@ -328,7 +329,8 @@ def parse_exclude_patterns_string(patterns_str: str) -> list[str]:
     Empty strings are filtered out.
 
     Args:
-        patterns_str: Comma-separated pattern string (e.g., "Test,Benchmark,third_party").
+        patterns_str: Comma-separated pattern string
+            (e.g., "Test,Benchmark,third_party").
 
     Returns:
         List of individual patterns.
@@ -347,7 +349,7 @@ def parse_exclude_patterns_string(patterns_str: str) -> list[str]:
 # ============================================================================
 
 
-def get_platform_config() -> dict:
+def get_platform_config() -> dict[str, Any]:
     """Infer platform-specific extensions and paths.
 
     Returns:
@@ -364,21 +366,21 @@ def get_platform_config() -> dict:
             "dll_extension": ".dll",
             "exe_extension": ".exe",
             "lib_folder": "bin",
-            "os_name": "Windows"
+            "os_name": "Windows",
         }
     elif system == "Darwin":
         return {
             "dll_extension": ".dylib",
             "exe_extension": "",
             "lib_folder": "lib",
-            "os_name": "macOS"
+            "os_name": "macOS",
         }
     elif system == "Linux":
         return {
             "dll_extension": ".so",
             "exe_extension": "",
             "lib_folder": "lib",
-            "os_name": "Linux"
+            "os_name": "Linux",
         }
     else:
         raise RuntimeError(f"Unsupported platform: {system}")
@@ -411,7 +413,7 @@ def find_opencppcoverage() -> Optional[str]:
             ["OpenCppCoverage.exe", "--help"],
             capture_output=True,
             check=True,
-            text=True
+            text=True,
         )
         logger.info("Found OpenCppCoverage in system PATH")
         return "OpenCppCoverage.exe"
@@ -429,7 +431,9 @@ def find_opencppcoverage() -> Optional[str]:
             logger.info(f"Found OpenCppCoverage at: {path}")
             return str(path)
 
-    logger.warning("OpenCppCoverage not found in PATH or common installation directories")
+    logger.warning(
+        "OpenCppCoverage not found in PATH or common installation directories"
+    )
     return None
 
 
@@ -475,7 +479,7 @@ def discover_test_executables(build_dir: Path) -> list[Path]:
     return unique_executables
 
 
-def discover_tests_via_ctest(build_dir: Path) -> dict[str, dict]:
+def discover_tests_via_ctest(build_dir: Path) -> dict[str, dict[str, Any]]:
     """Query CTest for the authoritative test-name -> command/cwd/labels map.
 
     This is preferred over guessing an executable's location from a naming
@@ -512,7 +516,7 @@ def discover_tests_via_ctest(build_dir: Path) -> dict[str, dict]:
         logger.debug("ctest --show-only=json-v1 unavailable: %s", e)
         return {}
 
-    tests: dict[str, dict] = {}
+    tests: dict[str, dict[str, Any]] = {}
     for test in data.get("tests", []):
         name = test.get("name")
         command = test.get("command")
@@ -535,8 +539,8 @@ def discover_tests_via_ctest(build_dir: Path) -> dict[str, dict]:
 
 
 def find_test_for_module(
-    ctest_tests: dict[str, dict], module_name: str, exe_pattern: str
-) -> Optional[dict]:
+    ctest_tests: dict[str, dict[str, Any]], module_name: str, exe_pattern: str
+) -> Optional[dict[str, Any]]:
     """Match a module name to one of the tests returned by discover_tests_via_ctest.
 
     Match order:
@@ -574,8 +578,9 @@ def find_test_for_module(
     return None
 
 
-def find_library(build_dir: Path, lib_folder: str, module_name: str,
-                 dll_extension: str) -> Optional[str]:
+def find_library(
+    build_dir: Path, lib_folder: str, module_name: str, dll_extension: str
+) -> Optional[str]:
     """Find library file for a module.
 
     Searches for library files matching the module name pattern.
@@ -604,8 +609,10 @@ def find_library(build_dir: Path, lib_folder: str, module_name: str,
             matches = list(directory.glob(pattern))
             if matches:
                 selected = matches[0]
-                print(f"Found library for module '{module_name}': {selected.name} "
-                      f"using {selected.name}")
+                print(
+                    f"Found library for module '{module_name}': {selected.name} "
+                    f"using {selected.name}"
+                )
                 return str(selected)
 
     return None
@@ -652,27 +659,31 @@ def get_project_root(start: Optional[Union[str, Path]] = None) -> Path:
 
 
 # Directory names that are never C++ library modules when scanning filter/.
-_SKIP_MODULE_NAMES = frozenset({
-    ".git",
-    ".github",
-    ".venv",
-    "venv",
-    "build",
-    "cmake",
-    "Cmake",
-    "ThirdParty",
-    "third_party",
-    "Testing",
-    "bazel",
-    "docs",
-    "Docs",
-    "Scripts",
-    "examples",
-    "LICENSES",
-})
+_SKIP_MODULE_NAMES = frozenset(
+    {
+        ".git",
+        ".github",
+        ".venv",
+        "venv",
+        "build",
+        "cmake",
+        "Cmake",
+        "ThirdParty",
+        "third_party",
+        "Testing",
+        "bazel",
+        "docs",
+        "Docs",
+        "Scripts",
+        "examples",
+        "LICENSES",
+    }
+)
 
 
-def discover_modules(source_dir: Path, config: Optional[dict] = None) -> list[str]:
+def discover_modules(
+    source_dir: Path, config: Optional[dict[str, Any]] = None
+) -> list[str]:
     """Return module directory names under ``source_dir``.
 
     If ``config['modules']`` is a non-empty list, that list is used as-is.
@@ -701,8 +712,9 @@ def discover_modules(source_dir: Path, config: Optional[dict] = None) -> list[st
     return modules
 
 
-def resolve_build_dir(build_dir_arg: Union[str, Path],
-                      project_root: Optional[Path] = None) -> Path:
+def resolve_build_dir(
+    build_dir_arg: Union[str, Path], project_root: Optional[Path] = None
+) -> Path:
     """Resolve build directory from argument (absolute or relative).
 
     Tries multiple resolution strategies:
@@ -755,8 +767,9 @@ def resolve_build_dir(build_dir_arg: Union[str, Path],
     )
 
 
-def validate_build_structure(build_dir: Path, config: dict,
-                             library_folder: str) -> dict:
+def validate_build_structure(
+    build_dir: Path, config: dict[str, Any], library_folder: str
+) -> dict[str, Any]:
     """Validate that the build directory has expected structure.
 
     Args:
@@ -773,8 +786,7 @@ def validate_build_structure(build_dir: Path, config: dict,
         issues.append(f"CMakeCache.txt not found in {build_dir}")
 
     if not (build_dir / library_folder).exists():
-        issues.append(f"Expected source folder not found: "
-                      f"{build_dir / library_folder}")
+        issues.append(f"Expected source folder not found: {build_dir / library_folder}")
 
     return {"valid": len(issues) == 0, "issues": issues}
 
@@ -809,20 +821,20 @@ def _detect_from_cmake_cache(cmake_cache: Path) -> Optional[str]:
         cmake_compiler_id: Optional[str] = None
         cxx_compiler: Optional[str] = None
         frontend: Optional[str] = None
-        with open(cmake_cache, encoding='utf-8', errors='ignore') as f:
+        with open(cmake_cache, encoding="utf-8", errors="ignore") as f:
             for line in f:
-                if '=' not in line:
+                if "=" not in line:
                     continue
                 # CMakeCache.txt entries look like NAME:TYPE=value. CMake also
                 # emits a NAME-ADVANCED:INTERNAL=1 metadata line per variable,
                 # so match on the exact key (before ':'), not a substring —
                 # otherwise the -ADVANCED line is misread as the value.
-                key = line.split(':', 1)[0].strip()
-                value = line.split('=', 1)[-1].strip().lower()
+                key = line.split(":", 1)[0].strip()
+                value = line.split("=", 1)[-1].strip().lower()
 
-                if key == 'CMAKE_CXX_COMPILER_ID' and cmake_compiler_id is None:
+                if key == "CMAKE_CXX_COMPILER_ID" and cmake_compiler_id is None:
                     cmake_compiler_id = value
-                elif key == 'CMAKE_CXX_COMPILER' and cxx_compiler is None:
+                elif key == "CMAKE_CXX_COMPILER" and cxx_compiler is None:
                     cxx_compiler = value
 
         # CMake normally stores the compiler identity and frontend here, not in
@@ -846,21 +858,23 @@ def _detect_from_cmake_cache(cmake_cache: Path) -> Optional[str]:
         if cmake_compiler_id:
             mapped = _CMAKE_COMPILER_ID_MAP.get(cmake_compiler_id)
             if mapped:
-                logger.info("CMAKE_CXX_COMPILER_ID found: %s -> %s", cmake_compiler_id, mapped)
+                logger.info(
+                    "CMAKE_CXX_COMPILER_ID found: %s -> %s", cmake_compiler_id, mapped
+                )
                 return mapped
             logger.warning("Unrecognised CMAKE_CXX_COMPILER_ID: %s", cmake_compiler_id)
 
         # Fall back to inferring from CMAKE_CXX_COMPILER path
         if cxx_compiler:
             logger.info("Inferring compiler from CMAKE_CXX_COMPILER: %s", cxx_compiler)
-            if 'clang' in cxx_compiler:
-                return 'clang'
-            if 'g++' in cxx_compiler or 'gcc' in cxx_compiler:
-                return 'gcc'
-            if 'cl.exe' in cxx_compiler or 'cl' == os.path.basename(cxx_compiler):
-                return 'msvc'
-            if 'icpx' in cxx_compiler or 'icpc' in cxx_compiler:
-                return 'intel'
+            if "clang" in cxx_compiler:
+                return "clang"
+            if "g++" in cxx_compiler or "gcc" in cxx_compiler:
+                return "gcc"
+            if "cl.exe" in cxx_compiler or "cl" == os.path.basename(cxx_compiler):
+                return "msvc"
+            if "icpx" in cxx_compiler or "icpc" in cxx_compiler:
+                return "intel"
     except Exception as e:
         logger.warning("Could not read CMakeCache.txt: %s", e)
     return None
@@ -907,10 +921,10 @@ def _detect_from_vs_env() -> Optional[str]:
         "msvc" if a VS environment is active, otherwise None.
     """
     vs_env_vars = (
-        "VCINSTALLDIR",       # set by vcvarsall.bat
-        "VSCMD_ARG_TGT_ARCH", # set by vsdevcmd.bat
-        "VSAPPIDNAME",        # Visual Studio app identity
-        "VisualStudioVersion",# set by VS build environment
+        "VCINSTALLDIR",  # set by vcvarsall.bat
+        "VSCMD_ARG_TGT_ARCH",  # set by vsdevcmd.bat
+        "VSAPPIDNAME",  # Visual Studio app identity
+        "VisualStudioVersion",  # set by VS build environment
     )
     for var in vs_env_vars:
         if os.environ.get(var):
@@ -926,6 +940,7 @@ def _detect_cl_in_path() -> Optional[str]:
         "msvc" if cl.exe is found, otherwise None.
     """
     import shutil
+
     if shutil.which("cl.exe") or shutil.which("cl"):
         logger.info("cl.exe found in PATH → MSVC")
         return "msvc"
@@ -969,7 +984,9 @@ def detect_compiler(build_dir: Union[Path, str]) -> str:
             "trying Visual Studio detection"
         )
     else:
-        logger.info("No CMakeCache.txt in %s; trying Visual Studio detection", build_dir)
+        logger.info(
+            "No CMakeCache.txt in %s; trying Visual Studio detection", build_dir
+        )
 
     # 2. .sln / .vcxproj files
     result = _detect_from_vs_project(build_dir)

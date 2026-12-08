@@ -5,11 +5,15 @@ from direct coverage data (covered/uncovered lines and execution counts).
 """
 
 from pathlib import Path
-from typing import Dict, Set, Optional
+from typing import Any, Dict, Optional, Set
 
-from .templates import (get_index_html_template, get_file_html_template,
-                        get_line_html, get_directory_html_template)
 from .directory_aggregator import DirectoryAggregator
+from .templates import (
+    get_directory_html_template,
+    get_file_html_template,
+    get_index_html_template,
+    get_line_html,
+)
 
 
 class HtmlGenerator:
@@ -19,8 +23,9 @@ class HtmlGenerator:
     display, execution counts, and summary statistics.
     """
 
-    def __init__(self, coverage_dir: Path, source_root: str = "",
-                 preserve_hierarchy: bool = True):
+    def __init__(
+        self, coverage_dir: Path, source_root: str = "", preserve_hierarchy: bool = True
+    ):
         """Initialize the HTML report generator.
 
         Args:
@@ -32,7 +37,7 @@ class HtmlGenerator:
         self.coverage_dir = Path(coverage_dir)
         self.source_root = source_root
         self.preserve_hierarchy = preserve_hierarchy
-        self.file_map = {}  # Maps source paths to HTML paths
+        self.file_map: Dict[str, Path] = {}  # Maps source paths to HTML paths
         self.coverage_dir.mkdir(parents=True, exist_ok=True)
 
     def _normalize_path(self, path: str) -> str:
@@ -62,18 +67,18 @@ class HtmlGenerator:
             ValueError: If file_path is not under source_root.
         """
         if not self.source_root:
-            return Path(file_path).name
+            return Path(Path(file_path).name)
 
         file_norm = self._normalize_path(file_path)
         root_norm = self._normalize_path(self.source_root)
 
         # Ensure root_norm ends with / for proper prefix matching
-        if not root_norm.endswith('/'):
-            root_norm += '/'
+        if not root_norm.endswith("/"):
+            root_norm += "/"
 
         # Handle case-insensitive comparison on Windows
         if file_norm.lower().startswith(root_norm.lower()):
-            rel = file_norm[len(root_norm):]
+            rel = file_norm[len(root_norm) :]
             return Path(rel)
 
         raise ValueError(f"{file_path} not under {self.source_root}")
@@ -95,14 +100,19 @@ class HtmlGenerator:
             # Fallback to absolute path if relative path cannot be computed
             return str(to_file)
 
-    def generate_report(self, covered_lines: Dict[str, Set[int]],
-                       uncovered_lines: Dict[str, Set[int]],
-                       execution_counts: Optional[Dict] = None) -> None:
+    def generate_report(
+        self,
+        covered_lines: Dict[str, Set[int]],
+        uncovered_lines: Dict[str, Set[int]],
+        execution_counts: Optional[Dict[str, Any]] = None,
+    ) -> None:
         """Generate HTML coverage report.
 
         Args:
-            covered_lines: Dictionary mapping file paths to sets of covered line numbers.
-            uncovered_lines: Dictionary mapping file paths to sets of uncovered line numbers.
+            covered_lines: Dictionary mapping file paths to sets of
+                covered line numbers.
+            uncovered_lines: Dictionary mapping file paths to sets of
+                uncovered line numbers.
             execution_counts: Optional dictionary with execution counts per line.
         """
         if execution_counts is None:
@@ -117,28 +127,29 @@ class HtmlGenerator:
 
         # Generate directory pages
         if self.preserve_hierarchy:
-            self._generate_directory_pages(aggregator, covered_lines,
-                                          uncovered_lines)
+            self._generate_directory_pages(aggregator, covered_lines, uncovered_lines)
 
         # Generate per-file pages
-        for file_path in set(list(covered_lines.keys()) +
-                             list(uncovered_lines.keys())):
+        for file_path in set(list(covered_lines.keys()) + list(uncovered_lines.keys())):
             covered = covered_lines.get(file_path, set())
             uncovered = uncovered_lines.get(file_path, set())
             file_counts = execution_counts.get(file_path, {})
 
-            self._generate_file_report(file_path, covered, uncovered,
-                                      file_counts)
+            self._generate_file_report(file_path, covered, uncovered, file_counts)
 
-    def _generate_index(self, covered_lines: Dict[str, Set[int]],
-                       uncovered_lines: Dict[str, Set[int]],
-                       aggregator: Optional[DirectoryAggregator] = None
-                       ) -> None:
+    def _generate_index(
+        self,
+        covered_lines: Dict[str, Set[int]],
+        uncovered_lines: Dict[str, Set[int]],
+        aggregator: Optional[DirectoryAggregator] = None,
+    ) -> None:
         """Generate the index/summary page.
 
         Args:
-            covered_lines: Dictionary mapping file paths to sets of covered line numbers.
-            uncovered_lines: Dictionary mapping file paths to sets of uncovered line numbers.
+            covered_lines: Dictionary mapping file paths to sets of
+                covered line numbers.
+            uncovered_lines: Dictionary mapping file paths to sets of
+                uncovered line numbers.
             aggregator: Optional DirectoryAggregator for directory-level stats.
         """
         total_covered = sum(len(lines) for lines in covered_lines.values())
@@ -153,13 +164,11 @@ class HtmlGenerator:
         # Build directory list if aggregator is provided
         dirs_table_rows = ""
         if aggregator and self.preserve_hierarchy:
-            dirs_table_rows = self._build_directory_table_rows(
-                aggregator, "")
+            dirs_table_rows = self._build_directory_table_rows(aggregator, "")
 
         # Build file list with coverage percentages for sorting
         file_list = []
-        for file_path in set(list(covered_lines.keys()) +
-                             list(uncovered_lines.keys())):
+        for file_path in set(list(covered_lines.keys()) + list(uncovered_lines.keys())):
             covered = len(covered_lines.get(file_path, set()))
             uncovered = len(uncovered_lines.get(file_path, set()))
             total = covered + uncovered
@@ -169,8 +178,7 @@ class HtmlGenerator:
             else:
                 file_coverage = 0.0
 
-            file_list.append((file_path, covered, uncovered, total,
-                             file_coverage))
+            file_list.append((file_path, covered, uncovered, total, file_coverage))
 
         # Sort by coverage percentage in descending order (highest first)
         file_list.sort(key=lambda x: x[4], reverse=True)
@@ -182,8 +190,9 @@ class HtmlGenerator:
             if self.preserve_hierarchy and self.source_root:
                 try:
                     rel_path = self._resolve_relative_path(file_path)
-                    html_file = str(rel_path.with_suffix(
-                        rel_path.suffix + '.html')).replace('\\', '/')
+                    html_file = str(
+                        rel_path.with_suffix(rel_path.suffix + ".html")
+                    ).replace("\\", "/")
                 except ValueError:
                     # Fallback to flat structure if path resolution fails
                     html_file = f"{Path(file_path).name}.html"
@@ -200,16 +209,25 @@ class HtmlGenerator:
 """
 
         html_content = get_index_html_template(
-            coverage_percent, total_covered, total_uncovered, total_lines,
-            files_table_rows, dirs_table_rows
+            coverage_percent,
+            total_covered,
+            total_uncovered,
+            total_lines,
+            files_table_rows,
+            dirs_table_rows,
         )
 
         index_path = self.coverage_dir / "index.html"
-        with open(index_path, 'w', encoding='utf-8') as f:
+        with open(index_path, "w", encoding="utf-8") as f:
             f.write(html_content)
 
-    def _generate_file_report(self, file_path: str, covered: Set[int],
-                             uncovered: Set[int], execution_counts: Dict) -> None:
+    def _generate_file_report(
+        self,
+        file_path: str,
+        covered: Set[int],
+        uncovered: Set[int],
+        execution_counts: Dict[int, int],
+    ) -> None:
         """Generate a per-file coverage report.
 
         Args:
@@ -219,7 +237,7 @@ class HtmlGenerator:
             execution_counts: Dictionary with execution counts per line.
         """
         try:
-            with open(file_path, 'r', encoding='utf-8', errors='ignore') as f:
+            with open(file_path, "r", encoding="utf-8", errors="ignore") as f:
                 lines = f.readlines()
         except FileNotFoundError:
             print(f"Warning: Source file not found: {file_path}")
@@ -231,8 +249,9 @@ class HtmlGenerator:
 
         if total_lines > 0:
             if (covered_count + uncovered_count) > 0:
-                coverage_percent = (covered_count /
-                                   (covered_count + uncovered_count)) * 100
+                coverage_percent = (
+                    covered_count / (covered_count + uncovered_count)
+                ) * 100
             else:
                 coverage_percent = 0
         else:
@@ -255,12 +274,16 @@ class HtmlGenerator:
                 line_class = ""
 
             hit_count = execution_counts.get(line_num, 0)
-            line_content = line_content.rstrip('\n')
-            line_content = (line_content.replace('&', '&amp;')
-                           .replace('<', '&lt;').replace('>', '&gt;'))
+            line_content = line_content.rstrip("\n")
+            line_content = (
+                line_content.replace("&", "&amp;")
+                .replace("<", "&lt;")
+                .replace(">", "&gt;")
+            )
 
-            lines_html += get_line_html(line_num, status_class, status_text,
-                                       line_content, hit_count, line_class)
+            lines_html += get_line_html(
+                line_num, status_class, status_text, line_content, hit_count, line_class
+            )
 
         # Calculate relative path to index.html from this file
         back_link = "index.html"
@@ -276,8 +299,13 @@ class HtmlGenerator:
                 pass
 
         html_content = get_file_html_template(
-            file_path, coverage_percent, covered_count, uncovered_count,
-            total_lines, lines_html, back_link
+            file_path,
+            coverage_percent,
+            covered_count,
+            uncovered_count,
+            total_lines,
+            lines_html,
+            back_link,
         )
 
         # Generate output file path using hierarchical or flat structure
@@ -297,13 +325,15 @@ class HtmlGenerator:
             file_name = Path(file_path).name
             output_file = self.coverage_dir / f"{file_name}.html"
 
-        with open(output_file, 'w', encoding='utf-8') as f:
+        with open(output_file, "w", encoding="utf-8") as f:
             f.write(html_content)
 
-    def _generate_directory_pages(self, aggregator: DirectoryAggregator,
-                                  covered_lines: Dict[str, Set[int]],
-                                  uncovered_lines: Dict[str, Set[int]]
-                                  ) -> None:
+    def _generate_directory_pages(
+        self,
+        aggregator: DirectoryAggregator,
+        covered_lines: Dict[str, Set[int]],
+        uncovered_lines: Dict[str, Set[int]],
+    ) -> None:
         """Generate directory summary pages.
 
         Args:
@@ -312,14 +342,17 @@ class HtmlGenerator:
             uncovered_lines: Dictionary mapping file paths to uncovered line sets.
         """
         for dir_path in aggregator.directory_stats.keys():
-            self._generate_directory_page(dir_path, aggregator, covered_lines,
-                                         uncovered_lines)
+            self._generate_directory_page(
+                dir_path, aggregator, covered_lines, uncovered_lines
+            )
 
-    def _generate_directory_page(self, dir_path: str,
-                                 aggregator: DirectoryAggregator,
-                                 covered_lines: Dict[str, Set[int]],
-                                 uncovered_lines: Dict[str, Set[int]]
-                                 ) -> None:
+    def _generate_directory_page(
+        self,
+        dir_path: str,
+        aggregator: DirectoryAggregator,
+        covered_lines: Dict[str, Set[int]],
+        uncovered_lines: Dict[str, Set[int]],
+    ) -> None:
         """Generate a single directory summary page.
 
         Args:
@@ -336,25 +369,30 @@ class HtmlGenerator:
         breadcrumb_html = self._build_breadcrumb(dir_path)
 
         # Build subdirectories table
-        subdirs_table_rows = self._build_directory_table_rows(aggregator,
-                                                              dir_path)
+        subdirs_table_rows = self._build_directory_table_rows(aggregator, dir_path)
 
         # Build files table
-        files_table_rows = self._build_files_table_rows(aggregator, dir_path,
-                                                        covered_lines,
-                                                        uncovered_lines)
+        files_table_rows = self._build_files_table_rows(
+            aggregator, dir_path, covered_lines, uncovered_lines
+        )
 
         # Calculate back link
-        parts = dir_path.split('/')
+        parts = dir_path.split("/")
         if len(parts) > 1:
-            back_link = '/'.join(['..'] * len(parts)) + '/index.html'
+            back_link = "/".join([".."] * len(parts)) + "/index.html"
         else:
-            back_link = '../index.html'
+            back_link = "../index.html"
 
         html_content = get_directory_html_template(
-            dir_path, stats['coverage_percent'], stats['covered'],
-            stats['uncovered'], stats['total'], breadcrumb_html,
-            subdirs_table_rows, files_table_rows, back_link
+            dir_path,
+            stats["coverage_percent"],
+            stats["covered"],
+            stats["uncovered"],
+            stats["total"],
+            breadcrumb_html,
+            subdirs_table_rows,
+            files_table_rows,
+            back_link,
         )
 
         # Create directory and write file
@@ -362,7 +400,7 @@ class HtmlGenerator:
         output_dir.mkdir(parents=True, exist_ok=True)
         output_file = output_dir / "index.html"
 
-        with open(output_file, 'w', encoding='utf-8') as f:
+        with open(output_file, "w", encoding="utf-8") as f:
             f.write(html_content)
 
     def _build_breadcrumb(self, dir_path: str) -> str:
@@ -374,26 +412,27 @@ class HtmlGenerator:
         Returns:
             HTML for breadcrumb navigation.
         """
-        parts = dir_path.split('/')
+        parts = dir_path.split("/")
         depth = len(parts)
         # Link to root index.html from current directory
-        root_link = '/'.join(['..'] * depth) + '/index.html'
+        root_link = "/".join([".."] * depth) + "/index.html"
         breadcrumb = f'<a href="{root_link}">Coverage</a>'
 
         for i, part in enumerate(parts):
             # Calculate how many levels up from current directory
             levels_up = depth - i - 1
             if levels_up > 0:
-                link = '/'.join(['..'] * levels_up) + '/index.html'
+                link = "/".join([".."] * levels_up) + "/index.html"
             else:
                 # Current directory
-                link = 'index.html'
+                link = "index.html"
             breadcrumb += f' <span>/</span> <a href="{link}">{part}</a>'
 
         return breadcrumb
 
-    def _build_directory_table_rows(self, aggregator: DirectoryAggregator,
-                                    parent_dir: str) -> str:
+    def _build_directory_table_rows(
+        self, aggregator: DirectoryAggregator, parent_dir: str
+    ) -> str:
         """Build HTML table rows for subdirectories.
 
         Args:
@@ -412,25 +451,27 @@ class HtmlGenerator:
                 continue
 
             # Get directory name (last part of path)
-            dir_name = subdir.split('/')[-1]
+            dir_name = subdir.split("/")[-1]
             link = f"{dir_name}/index.html"
 
             table_rows += f"""            <tr>
                 <td><a href="{link}">{dir_name}/</a></td>
-                <td>{stats['coverage_percent']:.1f}%</td>
-                <td>{stats['covered']}</td>
-                <td>{stats['uncovered']}</td>
-                <td>{stats['total']}</td>
+                <td>{stats["coverage_percent"]:.1f}%</td>
+                <td>{stats["covered"]}</td>
+                <td>{stats["uncovered"]}</td>
+                <td>{stats["total"]}</td>
             </tr>
 """
 
         return table_rows
 
-    def _build_files_table_rows(self, aggregator: DirectoryAggregator,
-                                dir_path: str,
-                                covered_lines: Dict[str, Set[int]],
-                                uncovered_lines: Dict[str, Set[int]]
-                                ) -> str:
+    def _build_files_table_rows(
+        self,
+        aggregator: DirectoryAggregator,
+        dir_path: str,
+        covered_lines: Dict[str, Set[int]],
+        uncovered_lines: Dict[str, Set[int]],
+    ) -> str:
         """Build HTML table rows for files in a directory.
 
         Args:
@@ -475,6 +516,3 @@ class HtmlGenerator:
 """
 
         return table_rows
-
-
-

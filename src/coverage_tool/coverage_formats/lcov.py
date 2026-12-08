@@ -7,6 +7,7 @@ carry its own copy of this parser.
 
 import logging
 from pathlib import Path
+from typing import Optional
 
 from .model import FileCoverage
 
@@ -43,8 +44,8 @@ def parse_lcov(lcov_file: Path) -> dict[str, FileCoverage]:
         Mapping of source file path to its parsed FileCoverage.
     """
     files: dict[str, FileCoverage] = {}
-    current_file: str = None
-    current: FileCoverage = None
+    current_file: Optional[str] = None
+    current: Optional[FileCoverage] = None
 
     with open(lcov_file, encoding="utf-8", errors="ignore") as f:
         for raw_line in f:
