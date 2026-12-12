@@ -1,7 +1,11 @@
 # Coverage Tools
 
-[![CI](https://github.com/KhwarizmiAnalytix/coverage-tool/actions/workflows/ci.yml/badge.svg)](https://github.com/KhwarizmiAnalytix/coverage-tool/actions/workflows/ci.yml)
+[![CI](https://github.com/KhwarizmiAnalytix/coverage-tool/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/KhwarizmiAnalytix/coverage-tool/actions/workflows/ci.yml)
+[![PyPI](https://img.shields.io/pypi/v/coverage-tool.svg)](https://pypi.org/project/coverage-tool/)
+[![Python versions](https://img.shields.io/pypi/pyversions/coverage-tool.svg)](https://pypi.org/project/coverage-tool/)
 [![License: noncommercial or commercial](https://img.shields.io/badge/license-noncommercial%20%2F%20commercial-blue.svg)](LICENSE)
+
+[Quick start](#quick-start) · [Examples](examples) · [Issues](https://github.com/KhwarizmiAnalytix/coverage-tool/issues)
 
 Code coverage generation for the project. Supports **GCC** (lcov),
 **Clang** (LLVM), and **MSVC** (OpenCppCoverage) with automatic compiler
@@ -32,7 +36,6 @@ CMake/CTest project, not just this repo. See
 8. [Architecture](#architecture)
    - [File map](#file-map)
    - [Data flow](#data-flow)
-   - [Compiler detection chain](#compiler-detection-chain)
    - [Test discovery](#test-discovery)
 9. [Compiler-specific notes](#compiler-specific-notes)
    - [GCC / lcov](#gcc--lcov)
@@ -70,7 +73,7 @@ Not installed yet? Install the PyPI package (preferred) or run from a clone:
 
 ```bash
 pip install coverage-tool
-# until the first PyPI release:
+# or the latest main:
 pip install "git+https://github.com/KhwarizmiAnalytix/coverage-tool.git"
 ```
 
@@ -101,7 +104,7 @@ Python 3.11+ is required for built-in TOML support (`tomllib`). On Python
 
 ## Installing / using in another repo
 
-Install from PyPI (or GitHub until the first release is published):
+Install from PyPI, or from GitHub for the latest `main`:
 
 ```bash
 pip install coverage-tool
@@ -758,6 +761,10 @@ The test suite covers:
 | `No modules found in <source_dir>` | `--filter` folder doesn't exist under the project root | Verify `filter` in `coverage.toml` or pass `--filter` explicitly |
 | `--min-coverage was requested but no JSON coverage summary was generated` | `--output=html` was used together with `--min-coverage` | Use `--output=json` or `html-and-json` (the default) when gating on coverage |
 | TOML config silently ignored | Python < 3.11 and `tomli` not installed | `pip install coverage-tool` (pulls in `tomli` automatically) |
+
+## Related projects
+
+- [lint-tool](https://github.com/KhwarizmiAnalytix/lint-tool): linting adapters for lintrunner
 
 ## License
 
